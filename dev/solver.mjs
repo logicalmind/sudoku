@@ -77,11 +77,6 @@ export function fillGrid(grid, rand = Math.random) {
   return false;
 }
 
-export function solve(input) {
-  const grid = Uint8Array.from(input);
-  return fillGrid(grid, Math.random) ? grid : null;
-}
-
 /** Solution count, stopping at `limit` — a count of 1 means the puzzle is well posed. */
 export function countSolutions(input, limit = 2) {
   const grid = Uint8Array.from(input);

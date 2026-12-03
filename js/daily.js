@@ -16,9 +16,7 @@ function tierForDate(key) {
   return DIFFICULTIES[hash(key) % DIFFICULTIES.length];
 }
 
-function labelForDate(key) {
-  const [y, m, d] = key.split('-').map(Number);
-  const date = new Date(y, m - 1, d);
+function labelForDate(date) {
   return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
@@ -44,6 +42,6 @@ export function dailySpec(now = new Date()) {
     solution,
     key: `daily:${key}`,
     difficulty: tier,
-    label: labelForDate(key),
+    label: labelForDate(now),
   };
 }

@@ -2,6 +2,7 @@
 // no storage — js/app.js owns rendering and persistence, tests drive this directly.
 
 import {
+  ALL_DIGITS,
   CELLS,
   EMPTY,
   findConflicts,
@@ -317,7 +318,8 @@ export class Game {
       game.grid = parsePuzzle(data.grid);
     }
     if (Array.isArray(data.notes) && data.notes.length === CELLS) {
-      game.notes = Uint16Array.from(data.notes, (n) => (Number.isInteger(n) ? n & 0x3ff : 0));
+      // ALL_DIGITS, not 0x3ff: bit 0 is no candidate, it must not survive a round-trip
+      game.notes = Uint16Array.from(data.notes, (n) => (Number.isInteger(n) ? n & ALL_DIGITS : 0));
     }
     game.mistakes = nonNegative(data.mistakes);
     game.hints = Math.min(HINT_LIMIT, nonNegative(data.hints));

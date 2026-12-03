@@ -217,7 +217,12 @@ function renderBestBoard() {
   const best = store.getAllBest();
   const rows = [...DIFFICULTIES, 'daily'].filter((d) => best[d]);
   if (rows.length === 0) {
-    el.bestRows.innerHTML = '<tr><td colspan="4">No finishes yet.</td></tr>';
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.colSpan = 4;
+    td.textContent = 'No finishes yet.';
+    tr.appendChild(td);
+    el.bestRows.replaceChildren(tr);
     return;
   }
   el.bestRows.replaceChildren(
