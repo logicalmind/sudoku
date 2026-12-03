@@ -351,6 +351,25 @@ test('toJSON/fromJSON round-trips a mid-game save, frozen', () => {
   assert.equal(Game.fromJSON({ v: 2 }, { puzzle: PUZZLE, solution: SOLUTION }), null);
 });
 
+test('fromJSON rejects a save whose grid contradicts the puzzle clues', () => {
+  const { game } = newGame();
+  const open = [...Array(CELLS).keys()].find((i) => !game.isGiven(i));
+  const clue = [...Array(CELLS).keys()].find((i) => game.isGiven(i));
+  game.input(open, game.solution[open]);
+
+  const data = JSON.parse(JSON.stringify(game.toJSON()));
+  assert.ok(Game.fromJSON(data, { puzzle: PUZZLE, solution: SOLUTION }));
+
+  // a clue cell holding a different digit means the save is for another puzzle
+  const otherDigit = game.puzzle[clue] === 9 ? 8 : game.puzzle[clue] + 1;
+  data.grid = data.grid.slice(0, clue) + String(otherDigit) + data.grid.slice(clue + 1);
+  assert.equal(
+    Game.fromJSON(data, { puzzle: PUZZLE, solution: SOLUTION }),
+    null,
+    'a grid that overwrites a clue is not this puzzle',
+  );
+});
+
 test('fromJSON survives garbage and rejects a mismatched board length', () => {
   const restored = Game.fromJSON(
     { v: 1, grid: 'nonsense', notes: ['x', null], mistakes: 'abc', hints: -3, accumulated: 'NaN', selected: 999 },

@@ -314,6 +314,12 @@ export class Game {
     game.accumulated = nonNegative(data.accumulated);
     game.selected = Number.isInteger(data.selected) && data.selected >= 0 && data.selected < CELLS ? data.selected : -1;
     game.notesMode = Boolean(data.notesMode);
+    // A save must belong to the puzzle it resumes against: if the grid
+    // contradicts the current clues (regenerated bank, hand-edited storage)
+    // start fresh rather than show a board mixing two puzzles.
+    for (let i = 0; i < CELLS; i++) {
+      if (game.given[i] && game.grid[i] !== game.puzzle[i]) return null;
+    }
     // saves resume paused: the player decides when the clock runs again
     game.status = data.status === 'won' ? 'won' : 'paused';
     game.runFrom = 0;
