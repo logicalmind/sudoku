@@ -70,7 +70,8 @@ runs while the tab is closed.
   a cell that holds it changes nothing); with notes on each tap toggles that one candidate.
   Switching the armed digit is another pad tap, and a locked pad never fills the cell you
   pressed — only the cells you tap. Notes mode and the lock are independent toggles, so `n`
-  switches a locked board between filling and marking.
+  switches a locked board between filling and marking. Releasing the lock also clears the
+  selected cell, so the next digit you type lands nowhere instead of a cell you used for stamping.
 - **Pausing freezes the board**: input, erase, hints and undo/redo are all
   rejected behind the veil.
 - `tests/puzzles.test.js` proves every shipped puzzle has exactly one solution,

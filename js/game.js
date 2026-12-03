@@ -196,9 +196,14 @@ export class Game {
     return this.numberLock && this.lockedDigit >= 1 && this.lockedDigit <= 9;
   }
 
-  /** The pad's lock tool. Independent of notes mode: it can stamp or fill. */
+  /**
+   * The pad's lock tool. Independent of notes mode: it can stamp or fill.
+   * Releasing it drops the selection, so the digit press that follows cannot
+   * land on a cell chosen while the lock was painting the board.
+   */
   toggleNumberLock() {
     this.numberLock = !this.numberLock;
+    if (!this.numberLock) this.selected = -1;
     return this.numberLock;
   }
 

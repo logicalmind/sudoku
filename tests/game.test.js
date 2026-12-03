@@ -463,6 +463,21 @@ test('arming the number lock leaves notes mode alone and waits for a digit', () 
   assert.equal(game.lockedDigit, 4, 'a rejected choice keeps the armed digit');
 });
 
+test('releasing the lock clears the selection, arming it keeps one', () => {
+  const { game } = newGame();
+  const [a] = openCells(game);
+  game.select(a);
+  game.toggleNumberLock();
+  assert.equal(game.selected, a, 'arming the lock is not a reason to lose your place');
+  assert.equal(game.toggleNumberLock(), false);
+  assert.equal(game.selected, -1, 'the next digit must not land on the cell left over from the lock');
+  game.select(a);
+  game.chooseLockedDigit(5);
+  game.toggleNumberLock();
+  assert.equal(game.lockActive(), true);
+  assert.equal(game.selected, a);
+});
+
 test('with the lock live, board input stamps the locked digit whatever was asked for', () => {
   const { game } = lockedGame(3);
   const [a, b] = openCells(game);

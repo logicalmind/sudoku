@@ -493,7 +493,8 @@ el.lockBtn.addEventListener('click', () => {
   game.toggleNumberLock();
   saveSoon();
   render();
-  focusSelected();
+  // releasing the lock clears the selection on purpose; re-focusing would undo it
+  if (game.numberLock) focusSelected();
 });
 el.hintBtn.addEventListener('click', doHint);
 el.newBtn.addEventListener('click', () => startNew(currentMode === 'daily' ? lastNonDaily : currentMode));
