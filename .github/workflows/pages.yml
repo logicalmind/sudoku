@@ -19,8 +19,8 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
       # No dependencies to install; the suite runs on a bare runtime.
@@ -31,11 +31,10 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.page.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - id: page
-        uses: actions/configure-pages@v5
+      - uses: actions/checkout@v5
+      - uses: actions/configure-pages@v5
       # No build step: stage the files the page loads, nothing else.
       - name: Stage site
         run: |
@@ -45,5 +44,6 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
-      # uploading is not deploying; this is what actually publishes the site
-      - uses: actions/deploy-pages@v4
+      # uploading is not deploying; this publishes the site and emits page_url
+      - id: deploy
+        uses: actions/deploy-pages@v4
