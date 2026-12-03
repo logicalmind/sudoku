@@ -271,7 +271,7 @@ function startNew(mode) {
   }
   store.setDifficulty(mode);
   const spec = specFor(mode);
-  store.clearSave();
+  store.clearSave(spec.key);
   game = new Game(spec);
   game.start();
   hideModals();
@@ -563,7 +563,7 @@ function showWin(celebrate) {
   el.winNew.dataset.mode = currentMode === 'daily' ? lastNonDaily : currentMode;
   el.winModal.hidden = false;
   el.winNew.focus();
-  store.clearSave();
+  store.clearSave(game.key);
 }
 
 function titles(mistakes, hints) {

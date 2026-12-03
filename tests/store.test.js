@@ -63,8 +63,28 @@ test('loadSave only resumes the puzzle it was written for', () => {
   store.saveGame({ key: 'easy:3', status: 'playing' });
   assert.deepEqual(store.loadSave('easy:3'), { key: 'easy:3', status: 'playing' });
   assert.equal(store.loadSave('easy:4'), null, 'a save for another puzzle is ignored');
-  store.clearSave();
+  store.clearSave('easy:3');
   assert.equal(store.loadSave('easy:3'), null);
+});
+
+test('each puzzle keeps its own save; a tier switch leaves the others alone', () => {
+  const store = createStore(fakeStorage());
+  store.saveGame({ key: 'easy:3', grid: 'a' });
+  store.saveGame({ key: 'medium:1', grid: 'b' });
+  assert.equal(store.loadSave('easy:3').grid, 'a');
+  assert.equal(store.loadSave('medium:1').grid, 'b', 'saving one puzzle does not clobber another');
+  store.clearSave('medium:1');
+  assert.equal(store.loadSave('medium:1'), null);
+  assert.equal(store.loadSave('easy:3').grid, 'a', 'clearing one save leaves the rest');
+});
+
+test('the old single-slot save is picked up once and migrated', () => {
+  const storage = fakeStorage({ 'sudoku.v1.save': JSON.stringify({ key: 'easy:2', grid: 'legacy' }) });
+  const store = createStore(storage);
+  assert.deepEqual(store.loadSave('easy:2'), { key: 'easy:2', grid: 'legacy' });
+  assert.equal(storage.dump()['sudoku.v1.save'], undefined, 'the legacy slot is dropped');
+  store.saveGame({ key: 'easy:2', grid: 'fresh' });
+  assert.equal(store.loadSave('easy:2').grid, 'fresh', 'later writes use the per-puzzle slot');
 });
 
 test('recordBest keeps the fastest time and reports the record', () => {

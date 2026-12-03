@@ -80,17 +80,27 @@ export function createStore(source) {
       backend.set(KEYS.cursor, JSON.stringify(cursor));
     },
 
-    // in-progress game
+    // in-progress game — one slot per puzzle key, so switching tiers or to the
+    // daily never overwrites another game's progress
     saveGame(data) {
-      backend.set(KEYS.save, JSON.stringify(data));
+      const key = data && data.key;
+      if (typeof key !== 'string' || key.length === 0) return;
+      backend.set(`${KEYS.save}.${key}`, JSON.stringify(data));
     },
     loadSave(key) {
-      const data = readJSON(KEYS.save);
-      if (!data || data.key !== key) return null;
-      return data;
+      const data = readJSON(`${KEYS.save}.${key}`);
+      if (data && data.key === key) return data;
+      // one-time pickup of the old single-slot layout
+      const legacy = readJSON(KEYS.save);
+      if (legacy && legacy.key === key) {
+        backend.set(`${KEYS.save}.${key}`, JSON.stringify(legacy));
+        backend.remove(KEYS.save);
+        return legacy;
+      }
+      return null;
     },
-    clearSave() {
-      backend.remove(KEYS.save);
+    clearSave(key) {
+      backend.remove(`${KEYS.save}.${key}`);
     },
 
     // best times per difficulty ('daily' included)
