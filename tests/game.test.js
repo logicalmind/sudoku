@@ -408,6 +408,23 @@ test('fromJSON rejects a save whose grid contradicts the puzzle clues', () => {
   );
 });
 
+test('a save cannot declare itself won; the win is re-derived from the board', () => {
+  const { game } = newGame();
+  const data = JSON.parse(JSON.stringify(game.toJSON()));
+
+  // hand-edited: status claims won, but the board is just the bare clues
+  data.status = 'won';
+  const faked = Game.fromJSON(data, { puzzle: PUZZLE, solution: SOLUTION, now: clock().now });
+  assert.ok(faked);
+  assert.equal(faked.status, 'paused', 'a bare board is not a win, whatever the save says');
+
+  // and a genuine win round-trips as won
+  const won = solveOut(game);
+  assert.equal(won.status, 'won');
+  const honest = Game.fromJSON(won.toJSON(), { puzzle: PUZZLE, solution: SOLUTION, now: clock().now });
+  assert.equal(honest.status, 'won', 'a board that really matches the solution still wins');
+});
+
 test('fromJSON survives garbage and rejects a mismatched board length', () => {
   const restored = Game.fromJSON(
     { v: 1, grid: 'nonsense', notes: ['x', null], mistakes: 'abc', hints: -3, accumulated: 'NaN', selected: 999 },

@@ -330,8 +330,10 @@ export class Game {
     for (let i = 0; i < CELLS; i++) {
       if (game.given[i] && game.grid[i] !== game.puzzle[i]) return null;
     }
-    // saves resume paused: the player decides when the clock runs again
-    game.status = data.status === 'won' ? 'won' : 'paused';
+    // saves resume paused: the player decides when the clock runs again.
+    // A save cannot assert its own win - re-derive it from the board, or a
+    // hand-edited status: 'won' would post a bogus time to the best board
+    game.status = 'paused';
     game.runFrom = 0;
     game.checkWin();
     return game;
