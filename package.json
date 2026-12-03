@@ -6,7 +6,7 @@
   "description": "Sudoku with a vanilla HTML/CSS/JS web interface. No build step.",
   "scripts": {
     "serve": "node dev/serve.mjs",
-    "test": "node --test tests/",
+    "test": "node --test tests/*.test.js",
     "puzzles": "node dev/generate-puzzles.mjs"
   },
   "engines": {
