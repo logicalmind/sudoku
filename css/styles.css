@@ -253,9 +253,10 @@ body.is-won .clock { color: var(--success); }
 .cell:nth-child(3n) { border-right-width: 1px; }
 
 /* Four of the nine 3x3 boxes take --cell-shade so the block structure reads at
-   a glance. Deliberately above the state rules below, so highlights win. */
-.cell:is(:nth-child(-n + 27), :nth-child(n + 55)):is(:nth-child(9n + 4), :nth-child(9n + 5), :nth-child(9n + 6)),
-.cell:nth-child(n + 28):nth-child(-n + 54):is(:nth-child(9n + 1), :nth-child(9n + 2), :nth-child(9n + 3), :nth-child(9n + 7), :nth-child(9n + 8), :nth-child(9n)) {
+   a glance. :where() keeps this at the specificity of a bare class, so the peer,
+   selected, same-digit and wrong tints below all override it. */
+.cell:where(:nth-child(-n + 27), :nth-child(n + 55)):is(:nth-child(9n + 4), :nth-child(9n + 5), :nth-child(9n + 6)),
+.cell:where(:nth-child(n + 28):nth-child(-n + 54)):is(:nth-child(9n + 1), :nth-child(9n + 2), :nth-child(9n + 3), :nth-child(9n + 7), :nth-child(9n + 8), :nth-child(9n)) {
   background: var(--cell-shade);
 }
 
