@@ -493,6 +493,7 @@ window.addEventListener('keydown', (event) => {
   const typed = /^[1-9]$/.test(key) ? key : /^(?:Digit|Numpad)([1-9])$/.exec(event.code)?.[1];
   if (typed) {
     event.preventDefault();
+    if (event.repeat) return; // key auto-repeat must not toggle notes or clear digits repeatedly
     if (event.shiftKey) clearAll(Number(typed));
     else input(game.selected, Number(typed));
     return;
