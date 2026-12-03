@@ -480,9 +480,25 @@ const MOVES = {
   l: [0, 1],
 };
 
+// Keys whose auto-repeat helps: holding an arrow (or j/k/l) walks the
+// selection. Every other binding is a one-shot action.
+const REPEATS = new Set(Object.keys(MOVES));
+
 window.addEventListener('keydown', (event) => {
   if (event.metaKey || event.ctrlKey || event.altKey) return;
   const key = event.key;
+
+  // shift+digit arrives as a shifted symbol ('%'), so fall back to the physical
+  // key code; key alone is what synthetic events provide
+  const typed = /^[1-9]$/.test(key) ? key : /^(?:Digit|Numpad)([1-9])$/.exec(event.code)?.[1];
+
+  // Auto-repeat belongs to movement only: holding h burns all three hints,
+  // holding x restarts the puzzle over and over, and holding n/t/p chatters
+  // every tick. A repeated digit is still swallowed so it cannot type into the page.
+  if (event.repeat) {
+    if (typed) event.preventDefault();
+    if (!REPEATS.has(key)) return;
+  }
 
   if (!el.helpModal.hidden) {
     if (key === 'Escape' || key === '?') {
@@ -503,12 +519,8 @@ window.addEventListener('keydown', (event) => {
     return;
   }
 
-  // shift+digit arrives as a shifted symbol ('%'), so fall back to the physical
-  // key code; key alone is what synthetic events provide
-  const typed = /^[1-9]$/.test(key) ? key : /^(?:Digit|Numpad)([1-9])$/.exec(event.code)?.[1];
   if (typed) {
     event.preventDefault();
-    if (event.repeat) return; // key auto-repeat must not toggle notes or clear digits repeatedly
     if (event.shiftKey) clearAll(Number(typed));
     else input(game.selected, Number(typed));
     return;
