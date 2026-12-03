@@ -21,7 +21,15 @@ const MIME = {
 };
 
 const server = createServer(async (req, res) => {
-  const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+  // bad escapes (%zz) make decodeURIComponent throw: an unhandled rejection in
+  // an async handler would kill the whole process, so answer 400 instead
+  let path;
+  try {
+    path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+  } catch {
+    res.writeHead(400, { 'content-type': 'text/plain' }).end('bad request');
+    return;
+  }
   const rel = normalize(path === '/' ? '/index.html' : path).replace(/^([/\\])+/, '');
   if (rel.includes('..')) {
     res.writeHead(403).end('forbidden');
