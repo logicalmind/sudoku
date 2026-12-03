@@ -56,6 +56,11 @@ let currentMode = startMode; // 'easy' | ... | 'daily'
 let lastNonDaily = startMode === 'daily' ? 'easy' : startMode;
 
 let flashCell = -1;
+// the last digit the player asked the pad or keyboard to place, with the cell it
+// went into: matching digits stay lit while that cell is still the selection,
+// which covers the stamps that leave the cell empty (pencil notes)
+let padDigit = EMPTY;
+let padDigitCell = -1;
 let flashUntil = 0;
 
 // ---------------------------------------------------------------------------
@@ -113,6 +118,12 @@ function buildBoard() {
 function render() {
   const selected = game.selected;
   const selValue = selected >= 0 ? game.valueAt(selected) : EMPTY;
+  // the digit in hand: an armed lock owns it, since a locked pad tap paints
+  // other cells and leaves the selection on its own value; otherwise it is the
+  // selected cell's value, or the digit last placed in that very cell
+  const litDigit = game.lockActive()
+    ? game.lockedDigit
+    : selValue !== EMPTY ? selValue : padDigitCell === selected ? padDigit : EMPTY;
   const wrong = game.wrongCells();
   const conflicts = game.conflicts();
   const roving = selected >= 0 ? selected : 0;
@@ -123,7 +134,7 @@ function render() {
     const given = game.isGiven(i);
     const isSel = i === selected;
     const isPeer = selected >= 0 && PEERS[selected].includes(i);
-    const sameDigit = selValue !== EMPTY && value === selValue && !isSel;
+    const sameDigit = litDigit !== EMPTY && value === litDigit && !isSel;
     const bad = wrong[i] === 1 || conflicts[i] === 1;
 
     button.classList.toggle('is-given', given);
@@ -275,6 +286,9 @@ function specFor(mode) {
 function loadGame(mode, { resume = true } = {}) {
   const spec = specFor(mode);
   currentSpec = spec;
+  // a different board, or a fresh one: the digit in hand belonged to the old grid
+  padDigit = EMPTY;
+  padDigitCell = -1;
   if (resume) {
     const saved = store.loadSave(spec.key);
     if (saved) {
@@ -302,6 +316,8 @@ function startNew(mode) {
   store.setDifficulty(mode);
   const spec = specFor(mode);
   currentSpec = spec;
+  padDigit = EMPTY;
+  padDigitCell = -1;
   store.clearSave(spec.key);
   game = new Game(spec);
   game.start();
@@ -347,6 +363,12 @@ function moveSelection(dr, dc) {
 
 function input(cell, digit) {
   const result = game.input(cell, digit);
+  if (result.changed) {
+    // what the player is working with now: the stamp decides, not the key —
+    // a locked pad press places the armed digit, never the one pressed
+    padDigit = game.lockActive() ? game.lockedDigit : digit;
+    padDigitCell = cell;
+  }
   if (result.changed && result.mistake) {
     flashCell = cell;
     flashUntil = performance.now() + 460;
@@ -359,8 +381,14 @@ function input(cell, digit) {
 }
 
 function erase() {
-  const result = game.erase(game.selected);
+  const cell = game.selected;
+  const result = game.erase(cell);
   if (result.changed) {
+    // the lit digit was about this cell, and this cell no longer holds it
+    if (cell === padDigitCell) {
+      padDigit = EMPTY;
+      padDigitCell = -1;
+    }
     saveSoon();
     render();
   }
