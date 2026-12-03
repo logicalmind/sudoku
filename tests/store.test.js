@@ -43,6 +43,20 @@ test('a storage backend that throws still serves the session', () => {
   assert.deepEqual(store.loadSave('x'), { key: 'x' });
 });
 
+test('a backend that only fails writes still serves the fresh value', () => {
+  // the realistic quota failure: reads succeed, setItem throws. A stale
+  // on-disk value must not shadow what this session wrote.
+  const store = createStore({
+    getItem: (k) => (k === 'sudoku.v1.save.easy:1' ? JSON.stringify({ key: 'easy:1', grid: 'STALE' }) : null),
+    setItem() { throw new Error('QuotaExceededError'); },
+    removeItem() {},
+  });
+  store.setTheme('dark');
+  assert.equal(store.getTheme(), 'dark', 'the failed write still serves this session');
+  store.saveGame({ key: 'easy:1', grid: 'FRESH' });
+  assert.equal(store.loadSave('easy:1').grid, 'FRESH', 'the stale on-disk board is not resumed');
+});
+
 test('corrupt values degrade to no data and are dropped', () => {
   const storage = fakeStorage({
     'sudoku.v1.theme': 'neither-light-nor-dark',

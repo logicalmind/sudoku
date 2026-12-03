@@ -12,14 +12,18 @@ const KEYS = {
 };
 
 export function createStore(source) {
+  // Write-through overlay: every write lands in `memory` first, so the session
+  // reads exactly what it wrote even when the disk write fails (quota, Safari
+  // private mode). Reading memory before the source also stops a stale on-disk
+  // value from shadowing a fresh in-session write.
   const memory = new Map();
   const backend = {
     get(key) {
+      if (memory.has(key)) return memory.get(key);
       try {
-        const value = source.getItem(key);
-        return value === null ? memory.get(key) ?? null : value;
+        return source.getItem(key);
       } catch {
-        return memory.get(key) ?? null;
+        return null;
       }
     },
     set(key, value) {
