@@ -41,8 +41,7 @@ human-technique rater could not finish it without a guess.
 | `1`–`9` | Fill the selected cell |
 | `shift` + `1`–`9` | Clear every copy of that digit you placed |
 | `backspace` `0` `delete` | Erase the value, then the notes |
-| `n` | Pencil-note mode — digits become corner marks |
-| `u` / `r` | Undo / redo |
+| `n` | Pencil-note mode — digits toggle their corner mark |
 | `h` | Hint (3 per game) |
 | `p` / `space` | Pause (also pauses when the tab is hidden) |
 | `x` | New puzzle · `t` theme · `?` shortcuts |
@@ -57,9 +56,9 @@ runs while the tab is closed.
   complete but wrong board is not a win.
 - **Mistakes count distinct wrong fills** against the solution. Undo restores the
   board but not the mistake counter or the hint budget.
-- **Notes only add marks**; clearing goes through `backspace`, which removes a
-  value first and the notes after. Placing a digit prunes it from every peer's
-  notes.
+- **In notes mode a digit toggles its own mark**: tap `7` to write the candidate,
+  tap `7` again to remove it, leaving the other marks in that cell alone. Notes never
+  live in a filled cell, and placing a digit prunes it from every peer's notes.
 - **Pausing freezes the board**: input, erase and hints are all rejected behind
   the veil.
 - `tests/puzzles.test.js` proves every shipped puzzle has exactly one solution and

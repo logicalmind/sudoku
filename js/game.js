@@ -190,10 +190,8 @@ export class Game {
 
     if (this.notesMode) {
       if (this.grid[cell] !== EMPTY) return { changed: false };
-      const bit = 1 << digit;
-      if (this.notes[cell] & bit) return { changed: false };
       this.pushHistory();
-      this.notes[cell] |= bit;
+      this.notes[cell] ^= 1 << digit;
       return { changed: true };
     }
 

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { CELLS, EMPTY, PEERS, parsePuzzle } from '../js/engine.js';
+import { CELLS, EMPTY, PEERS, digitsOf, parsePuzzle } from '../js/engine.js';
 import { Game, HINT_LIMIT } from '../js/game.js';
 import { PUZZLES } from '../js/puzzles.js';
 
@@ -78,10 +78,21 @@ test('notes mode toggles marks, never fills, and never counts a mistake', () => 
   assert.equal(game.valueAt(open), EMPTY);
   assert.equal(game.mistakes, 0);
 
-  // adding an existing note changes nothing (no undo entry either)
-  const undoDepth = game.undoStack.length;
-  assert.equal(game.input(open, 4).changed, false);
-  assert.equal(game.undoStack.length, undoDepth);
+  // the same digit again removes just that mark
+  assert.equal(game.input(open, 4).changed, true);
+  assert.equal(game.notesAt(open) & (1 << 4), 0, 'the mark toggled off');
+  assert.equal(game.valueAt(open), EMPTY, 'toggling off never fills the cell');
+  assert.equal(game.mistakes, 0);
+
+  // only that mark moves; its neighbours stay put
+  game.input(open, 2);
+  game.input(open, 6);
+  game.input(open, 2);
+  assert.deepEqual(digitsOf(game.notesAt(open)), [6]);
+  game.input(open, 2);
+  assert.deepEqual(digitsOf(game.notesAt(open)), [2, 6], 'and it can go back on');
+  assert.equal(game.undo(), true);
+  assert.deepEqual(digitsOf(game.notesAt(open)), [6], 'undo re-adds the toggled mark');
 
   // notes are dropped where the digit lands
   game.toggleNotesMode();
