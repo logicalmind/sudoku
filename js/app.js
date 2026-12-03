@@ -656,10 +656,38 @@ window.addEventListener('beforeunload', () => {
 // boot
 // ---------------------------------------------------------------------------
 
-store.pruneOldDailySaves();
-buildBoard();
-loadGame(currentMode);
-if (game.selected < 0) game.select(0);
-render();
-if (game.status === 'won') showWin(false);
-else focusSelected();
+function boot() {
+  store.pruneOldDailySaves();
+  buildBoard();
+  loadGame(currentMode);
+  if (game.selected < 0) game.select(0);
+  render();
+  if (game.status === 'won') showWin(false);
+  else focusSelected();
+}
+
+try {
+  boot();
+} catch (err) {
+  // a corrupt save is the likeliest cause; without this the page just stays
+  // blank and the only way out is devtools
+  console.error('sudoku failed to start', err);
+  const panel = document.createElement('main');
+  const heading = document.createElement('h1');
+  heading.textContent = 'Sudoku could not start';
+  const note = document.createElement('p');
+  note.textContent = 'The saved data in this browser could not be read.';
+  const fix = document.createElement('button');
+  fix.type = 'button';
+  fix.textContent = 'Clear saved data and reload';
+  fix.addEventListener('click', () => {
+    try {
+      for (const key of Object.keys(localStorage)) {
+        if (key.startsWith('sudoku.v1.')) localStorage.removeItem(key);
+      }
+    } catch { /* storage is already broken; reload and hope for a clean slate */ }
+    location.reload();
+  });
+  panel.append(heading, note, fix);
+  document.body.replaceChildren(panel);
+}
