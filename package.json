@@ -1,0 +1,15 @@
+{
+  "name": "sudoku",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Sudoku with a vanilla HTML/CSS/JS web interface. No build step.",
+  "scripts": {
+    "serve": "node dev/serve.mjs",
+    "test": "node --test tests/",
+    "puzzles": "node dev/generate-puzzles.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

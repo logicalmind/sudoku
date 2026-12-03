@@ -1,0 +1,642 @@
+// Browser layer: builds the board, wires input, persists state. All rules live in
+// engine.js / game.js; this file only translates between DOM and Game.
+
+import { CELLS, EMPTY, PEERS, formatTime, rowOf, colOf, cellIndex, SIZE } from './engine.js';
+import { Game, HINT_LIMIT } from './game.js';
+import { PUZZLES, DIFFICULTIES } from './puzzles.js';
+import { dailySpec } from './daily.js';
+import { createStore } from './store.js';
+
+const store = createStore(localStorage);
+
+const el = {
+  board: document.getElementById('board'),
+  pad: document.getElementById('pad'),
+  clock: document.getElementById('clock'),
+  pauseBtn: document.getElementById('pauseBtn'),
+  themeBtn: document.getElementById('themeBtn'),
+  difficultyBar: document.getElementById('difficultyBar'),
+  statusLabel: document.getElementById('statusLabel'),
+  mistakes: document.getElementById('mistakes'),
+  hints: document.getElementById('hints'),
+  bestTime: document.getElementById('bestTime'),
+  bestRows: document.getElementById('bestRows'),
+  undoBtn: document.getElementById('undoBtn'),
+  redoBtn: document.getElementById('redoBtn'),
+  eraseBtn: document.getElementById('eraseBtn'),
+  notesBtn: document.getElementById('notesBtn'),
+  hintBtn: document.getElementById('hintBtn'),
+  newBtn: document.getElementById('newBtn'),
+  veil: document.getElementById('veil'),
+  veilTitle: document.getElementById('veilTitle'),
+  veilBtn: document.getElementById('veilBtn'),
+  winModal: document.getElementById('winModal'),
+  winKicker: document.getElementById('winKicker'),
+  winTitle: document.getElementById('winTitle'),
+  winTime: document.getElementById('winTime'),
+  winMistakes: document.getElementById('winMistakes'),
+  winHints: document.getElementById('winHints'),
+  winBest: document.getElementById('winBest'),
+  winNote: document.getElementById('winNote'),
+  winNew: document.getElementById('winNew'),
+  winClose: document.getElementById('winClose'),
+  helpModal: document.getElementById('helpModal'),
+  helpClose: document.getElementById('helpClose'),
+};
+
+const KNOWN_MODES = [...DIFFICULTIES, 'daily'];
+const storedMode = store.getDifficulty();
+const startMode = KNOWN_MODES.includes(storedMode) ? storedMode : 'easy';
+
+let game = null;
+let cells = []; // { button, digitEl, notesEl }
+let currentMode = startMode; // 'easy' | ... | 'daily'
+let lastNonDaily = startMode === 'daily' ? 'easy' : startMode;
+
+let flashCell = -1;
+let flashUntil = 0;
+
+// ---------------------------------------------------------------------------
+// theme
+// ---------------------------------------------------------------------------
+
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  store.setTheme(theme);
+}
+
+applyTheme(
+  store.getTheme() ?? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
+);
+
+el.themeBtn.addEventListener('click', () => {
+  applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+});
+
+// ---------------------------------------------------------------------------
+// board construction
+// ---------------------------------------------------------------------------
+
+function buildBoard() {
+  el.board.replaceChildren();
+  cells = [];
+  for (let i = 0; i < CELLS; i++) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'cell';
+    button.dataset.index = String(i);
+    button.setAttribute('role', 'gridcell');
+    button.tabIndex = i === 0 ? 0 : -1;
+
+    const digit = document.createElement('span');
+    digit.className = 'digit';
+
+    const notes = document.createElement('span');
+    notes.className = 'notes';
+    for (let d = 1; d <= 9; d++) {
+      const mark = document.createElement('span');
+      mark.dataset.digit = String(d);
+      notes.appendChild(mark);
+    }
+
+    button.append(digit, notes);
+    el.board.appendChild(button);
+    cells.push({ button, digitEl: digit, notesEl: notes });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// rendering
+// ---------------------------------------------------------------------------
+
+function render() {
+  const selected = game.selected;
+  const selValue = selected >= 0 ? game.valueAt(selected) : EMPTY;
+  const wrong = game.wrongCells();
+  const conflicts = game.conflicts();
+  const roving = selected >= 0 ? selected : 0;
+
+  for (let i = 0; i < CELLS; i++) {
+    const { button, digitEl, notesEl } = cells[i];
+    const value = game.valueAt(i);
+    const given = game.isGiven(i);
+    const isSel = i === selected;
+    const isPeer = selected >= 0 && PEERS[selected].includes(i);
+    const sameDigit = selValue !== EMPTY && value === selValue && !isSel;
+    const bad = wrong[i] === 1 || conflicts[i] === 1;
+
+    button.classList.toggle('is-given', given);
+    button.classList.toggle('is-selected', isSel);
+    button.classList.toggle('in-peer', isPeer);
+    button.classList.toggle('is-same-digit', sameDigit);
+    button.classList.toggle('is-wrong', bad);
+    if (flashCell === i && performance.now() < flashUntil) {
+      button.classList.add('is-flash');
+      setTimeout(() => button.classList.remove('is-flash'), 420);
+    }
+
+    digitEl.textContent = value === EMPTY ? '' : String(value);
+    const mask = game.notesAt(i);
+    for (const mark of notesEl.children) {
+      const d = Number(mark.dataset.digit);
+      mark.textContent = mask & (1 << d) ? String(d) : '';
+    }
+    notesEl.hidden = value !== EMPTY;
+
+    const parts = [`row ${rowOf(i) + 1}`, `column ${colOf(i) + 1}`];
+    button.setAttribute('aria-label', `${parts.join(', ')}, ${describeCell(i, given, value)}`);
+    button.tabIndex = i === roving ? 0 : -1;
+  }
+
+  const counts = game.digitCounts();
+  for (const button of el.pad.children) {
+    const d = Number(button.dataset.digit);
+    button.disabled = counts[d] >= 9;
+    button.setAttribute('aria-label', `${d}, ${Math.max(0, 9 - counts[d])} left. Shift to clear all`);
+    button.title = `Fill ${d} · Shift+click clears every ${d} you placed`;
+  }
+
+  el.clock.textContent = formatTime(game.elapsedMs());
+  el.mistakes.textContent = String(game.mistakes);
+  el.hints.textContent = `${game.hints}`;
+  el.statusLabel.textContent = statusLabel();
+  el.undoBtn.disabled = !game.canUndo() || game.status === 'won';
+  el.redoBtn.disabled = !game.canRedo() || game.status === 'won';
+  el.notesBtn.setAttribute('aria-pressed', String(game.notesMode));
+  el.hintBtn.disabled = game.hints >= HINT_LIMIT || game.status === 'won';
+  el.newBtn.disabled = currentMode === 'daily';
+  el.newBtn.title = currentMode === 'daily' ? "Today's puzzle is fixed — pick a difficulty for a new one" : 'New puzzle (x)';
+  document.body.classList.toggle('notes-on', game.notesMode);
+  document.body.classList.toggle('is-paused', game.status === 'paused');
+  document.body.classList.toggle('is-won', game.status === 'won');
+  document.body.classList.toggle('has-mistakes', game.mistakes > 0);
+
+  const best = store.getBest(currentMode);
+  el.bestTime.textContent = best ? formatTime(best.timeMs) : '—';
+  renderDifficultyBar();
+  renderVeil();
+  renderBestBoard();
+}
+
+function describeCell(index, given, value) {
+  if (given) return `clue ${value}`;
+  if (value !== EMPTY) return value === game.solution[index] ? String(value) : `incorrect ${value}`;
+  const marks = game.notesAt(index);
+  if (!marks) return 'empty';
+  const digits = [];
+  for (let d = 1; d <= 9; d++) if (marks & (1 << d)) digits.push(d);
+  return `notes ${digits.join(' ')}`;
+}
+
+function statusLabel() {
+  const name = label(currentMode);
+  if (currentMode === 'daily') return `Daily · ${game.label}`;
+  return `${name} ${game.label}`;
+}
+
+const label = (mode) => (mode === 'daily' ? 'Daily' : mode[0].toUpperCase() + mode.slice(1));
+
+function renderDifficultyBar() {
+  for (const button of el.difficultyBar.children) {
+    button.setAttribute('aria-current', String(button.dataset.difficulty === currentMode));
+  }
+}
+
+function renderVeil() {
+  const paused = game.status === 'paused';
+  el.veil.hidden = !paused;
+  el.pauseBtn.setAttribute('aria-label', paused ? 'Resume' : 'Pause');
+  if (paused) {
+    el.veilTitle.textContent = 'Paused';
+    el.veilBtn.textContent = 'Resume';
+  }
+}
+
+function renderBestBoard() {
+  const best = store.getAllBest();
+  const rows = [...DIFFICULTIES, 'daily'].filter((d) => best[d]);
+  if (rows.length === 0) {
+    el.bestRows.innerHTML = '<tr><td colspan="4">No finishes yet.</td></tr>';
+    return;
+  }
+  el.bestRows.replaceChildren(
+    ...rows.map((d) => {
+      const b = best[d];
+      const tr = document.createElement('tr');
+      const cellsData = [label(d), formatTime(b.timeMs), String(b.mistakes), `${b.hints}/${HINT_LIMIT}`];
+      for (const text of cellsData) {
+        const td = document.createElement('td');
+        td.textContent = text;
+        tr.appendChild(td);
+      }
+      return tr;
+    }),
+  );
+}
+
+// ---------------------------------------------------------------------------
+// game loading
+// ---------------------------------------------------------------------------
+
+function specFor(mode) {
+  if (mode === 'daily') return dailySpec();
+  const list = PUZZLES[mode] ?? PUZZLES.easy;
+  const index = store.getPuzzleIndex(mode) % list.length;
+  const [puzzle, solution] = list[index];
+  return { puzzle, solution, key: `${mode}:${index}`, difficulty: mode, label: String(index + 1) };
+}
+
+function loadGame(mode, { resume = true } = {}) {
+  const spec = specFor(mode);
+  if (resume) {
+    const saved = store.loadSave(spec.key);
+    if (saved) {
+      const restored = Game.fromJSON(saved, spec);
+      if (restored) {
+        game = restored;
+        return { resumed: true, won: game.status === 'won' };
+      }
+    }
+  }
+  game = new Game(spec);
+  game.start();
+  return { resumed: false };
+}
+
+function startNew(mode) {
+  currentMode = mode;
+  if (mode !== 'daily') {
+    store.setPuzzleIndex(mode, (store.getPuzzleIndex(mode) + 1) % PUZZLES[mode].length);
+    lastNonDaily = mode;
+  }
+  store.setDifficulty(mode);
+  const spec = specFor(mode);
+  store.clearSave();
+  game = new Game(spec);
+  game.start();
+  hideModals();
+  render();
+  focusSelected();
+}
+
+function selectDifficulty(mode) {
+  if (mode === currentMode) {
+    startNew(mode);
+    return;
+  }
+  if (mode !== 'daily') lastNonDaily = mode;
+  currentMode = mode;
+  store.setDifficulty(mode);
+  const loaded = loadGame(mode);
+  hideModals();
+  render();
+  if (loaded.won) showWin(false);
+  focusSelected();
+}
+
+// ---------------------------------------------------------------------------
+// input
+// ---------------------------------------------------------------------------
+
+function focusSelected() {
+  if (game.selected < 0) game.select(0);
+  cells[game.selected].button.focus({ preventScroll: true });
+}
+
+function moveSelection(dr, dc) {
+  const from = game.selected >= 0 ? game.selected : 0;
+  const next = cellIndex(
+    Math.min(SIZE - 1, Math.max(0, rowOf(from) + dr)),
+    Math.min(SIZE - 1, Math.max(0, colOf(from) + dc)),
+  );
+  game.select(next);
+  render();
+  cells[next].button.focus({ preventScroll: true });
+}
+
+function input(cell, digit) {
+  const result = game.input(cell, digit);
+  if (result.changed && result.mistake) {
+    flashCell = cell;
+    flashUntil = performance.now() + 460;
+  }
+  if (result.changed) {
+    saveSoon();
+    if (game.status === 'won') showWin(true);
+  }
+  render();
+}
+
+function erase() {
+  const result = game.erase(game.selected);
+  if (result.changed) {
+    saveSoon();
+    render();
+  }
+}
+
+/** Shift+digit: wipe every player-entered copy of that digit in one undo step. */
+function clearAll(digit) {
+  const result = game.clearDigit(digit);
+  if (result.changed) {
+    saveSoon();
+    render();
+  }
+}
+
+function doHint() {
+  const result = game.hint();
+  if (!result.changed) {
+    if (game.hints >= HINT_LIMIT) el.hintBtn.animate?.([{ opacity: 1 }, { opacity: 0.4 }, { opacity: 1 }], { duration: 320 });
+    return;
+  }
+  if (game.status === 'won') showWin(true);
+  saveSoon();
+  render();
+  focusSelected();
+}
+
+function step(delta) {
+  if (delta < 0 ? game.undo() : game.redo()) {
+    saveSoon();
+    render();
+    focusSelected();
+  }
+}
+
+function togglePause() {
+  if (game.status === 'won') return;
+  game.togglePause();
+  saveSoon();
+  render();
+  if (game.status === 'paused') el.veilBtn.focus();
+  else focusSelected();
+}
+
+// board clicks + pointer drag-to-select
+let pointerDown = false;
+el.board.addEventListener('pointerdown', (event) => {
+  const cell = cellFromEvent(event);
+  if (cell < 0) return;
+  pointerDown = true;
+  game.select(cell);
+  render();
+  cells[cell].button.focus({ preventScroll: true });
+});
+
+el.board.addEventListener('pointerover', (event) => {
+  if (!pointerDown) return;
+  const cell = cellFromEvent(event);
+  if (cell < 0 || cell === game.selected) return;
+  game.select(cell);
+  render();
+});
+
+window.addEventListener('pointerup', () => {
+  pointerDown = false;
+});
+
+function cellFromEvent(event) {
+  const target = event.target instanceof Element ? event.target.closest('.cell') : null;
+  return target ? Number(target.dataset.index) : -1;
+}
+
+for (const button of el.pad.children) {
+  button.addEventListener('click', (event) => {
+    const digit = Number(button.dataset.digit);
+    if (event.shiftKey) clearAll(digit);
+    else input(game.selected, digit);
+  });
+}
+
+el.undoBtn.addEventListener('click', () => step(-1));
+el.redoBtn.addEventListener('click', () => step(1));
+el.eraseBtn.addEventListener('click', erase);
+el.notesBtn.addEventListener('click', () => {
+  game.toggleNotesMode();
+  saveSoon();
+  render();
+  focusSelected();
+});
+el.hintBtn.addEventListener('click', doHint);
+el.newBtn.addEventListener('click', () => startNew(currentMode === 'daily' ? lastNonDaily : currentMode));
+el.pauseBtn.addEventListener('click', togglePause);
+el.veilBtn.addEventListener('click', togglePause);
+
+for (const button of el.difficultyBar.children) {
+  button.addEventListener('click', () => selectDifficulty(button.dataset.difficulty));
+}
+
+// ---------------------------------------------------------------------------
+// keyboard
+// ---------------------------------------------------------------------------
+
+const MOVES = {
+  ArrowUp: [-1, 0],
+  ArrowDown: [1, 0],
+  ArrowLeft: [0, -1],
+  ArrowRight: [0, 1],
+  k: [-1, 0],
+  j: [1, 0],
+  l: [0, 1],
+};
+
+window.addEventListener('keydown', (event) => {
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
+  const key = event.key;
+
+  if (!el.helpModal.hidden) {
+    if (key === 'Escape' || key === '?') {
+      event.preventDefault();
+      hideModals();
+    }
+    return;
+  }
+
+  if (!el.winModal.hidden) {
+    if (key === 'Enter') {
+      event.preventDefault();
+      el.winNew.click();
+    } else if (key === 'Escape') {
+      event.preventDefault();
+      hideModals();
+    }
+    return;
+  }
+
+  // shift+digit arrives as a shifted symbol ('%'), so fall back to the physical
+  // key code; key alone is what synthetic events provide
+  const typed = /^[1-9]$/.test(key) ? key : /^(?:Digit|Numpad)([1-9])$/.exec(event.code)?.[1];
+  if (typed) {
+    event.preventDefault();
+    if (event.shiftKey) clearAll(Number(typed));
+    else input(game.selected, Number(typed));
+    return;
+  }
+
+  if (key === 'Backspace' || key === 'Delete' || key === '0') {
+    event.preventDefault();
+    erase();
+    return;
+  }
+
+  if (key === 'n' || key === 'N') {
+    event.preventDefault();
+    game.toggleNotesMode();
+    saveSoon();
+    render();
+    return;
+  }
+
+  if (key === 'u' || key === 'U') {
+    event.preventDefault();
+    step(-1);
+    return;
+  }
+
+  if (key === 'r' || key === 'R') {
+    event.preventDefault();
+    step(1);
+    return;
+  }
+
+  if (key === 'h' || key === 'H') {
+    event.preventDefault();
+    doHint();
+    return;
+  }
+
+  if (key === 'p' || key === 'P' || key === ' ') {
+    event.preventDefault();
+    togglePause();
+    return;
+  }
+
+  if (key === 'x' || key === 'X') {
+    event.preventDefault();
+    startNew(currentMode === 'daily' ? lastNonDaily : currentMode);
+    return;
+  }
+
+  if (key === 't' || key === 'T') {
+    event.preventDefault();
+    applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+    return;
+  }
+
+  if (key === '?' || (key === '/' && event.shiftKey)) {
+    event.preventDefault();
+    el.helpModal.hidden = false;
+    return;
+  }
+
+  if (key.startsWith('Arrow')) {
+    event.preventDefault();
+    const [dr, dc] = MOVES[key];
+    moveSelection(dr, dc);
+    return;
+  }
+
+  if (key === 'j' || key === 'k' || key === 'l') {
+    event.preventDefault();
+    const [dr, dc] = MOVES[key];
+    moveSelection(dr, dc);
+  }
+});
+
+// ---------------------------------------------------------------------------
+// modals
+// ---------------------------------------------------------------------------
+
+function showWin(celebrate) {
+  const timeMs = game.elapsedMs();
+  const recorded = store.recordBest(currentMode, { timeMs, mistakes: game.mistakes, hints: game.hints });
+  el.winTime.textContent = formatTime(timeMs);
+  el.winMistakes.textContent = String(game.mistakes);
+  el.winHints.textContent = `${game.hints}/${HINT_LIMIT}`;
+  const best = store.getBest(currentMode);
+  el.winBest.textContent = best ? formatTime(best.timeMs) : formatTime(timeMs);
+  el.winKicker.textContent = label(currentMode) + (currentMode === 'daily' ? '' : ` ${game.label}`);
+  el.winTitle.textContent = celebrate ? titles(game.mistakes, game.hints) : 'Already solved';
+  el.winNote.hidden = !recorded.isRecord;
+  el.winNew.textContent = currentMode === 'daily' ? `Play ${label(lastNonDaily)}` : 'Next puzzle';
+  el.winNew.dataset.mode = currentMode === 'daily' ? lastNonDaily : currentMode;
+  el.winModal.hidden = false;
+  el.winNew.focus();
+  store.clearSave();
+}
+
+function titles(mistakes, hints) {
+  if (mistakes === 0 && hints === 0) return 'Flawless.';
+  if (mistakes === 0) return 'Clean solve.';
+  if (mistakes <= 2) return 'Nice.';
+  return 'Done.';
+}
+
+function hideModals() {
+  el.winModal.hidden = true;
+  el.helpModal.hidden = true;
+}
+
+el.winClose.addEventListener('click', () => {
+  hideModals();
+  focusSelected();
+});
+
+el.winNew.addEventListener('click', () => startNew(el.winNew.dataset.mode || currentMode));
+el.helpClose.addEventListener('click', () => {
+  hideModals();
+  focusSelected();
+});
+
+for (const modal of [el.winModal, el.helpModal]) {
+  modal.addEventListener('click', (event) => {
+    if (event.target === modal) hideModals();
+  });
+}
+
+// ---------------------------------------------------------------------------
+// persistence + clock
+// ---------------------------------------------------------------------------
+
+let saveTimer = 0;
+function saveSoon() {
+  clearTimeout(saveTimer);
+  // the guard belongs in the timer: a win can land while the save is in flight,
+  // and showWin has already cleared the save
+  saveTimer = setTimeout(() => {
+    if (game.status === 'won') return;
+    store.saveGame(game.toJSON());
+  }, 150);
+}
+
+// clock tick: saves happen on mutation, tab-hide and unload, so this only repaints
+setInterval(() => {
+  if (game && game.status === 'playing' && game.runFrom) {
+    el.clock.textContent = formatTime(game.elapsedMs());
+  }
+}, 500);
+
+// auto-pause when the tab goes away, so the clock reflects attention
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && game && game.status === 'playing' && game.runFrom) {
+    game.pause();
+    saveSoon();
+    render();
+  }
+});
+
+window.addEventListener('beforeunload', () => {
+  if (game && game.status !== 'won') store.saveGame(game.toJSON());
+});
+
+// ---------------------------------------------------------------------------
+// boot
+// ---------------------------------------------------------------------------
+
+buildBoard();
+loadGame(currentMode);
+if (game.selected < 0) game.select(0);
+render();
+if (game.status === 'won') showWin(false);
+else focusSelected();

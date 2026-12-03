@@ -1,0 +1,355 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { CELLS, EMPTY, PEERS, parsePuzzle } from '../js/engine.js';
+import { Game, HINT_LIMIT } from '../js/game.js';
+import { PUZZLES } from '../js/puzzles.js';
+
+/** A fixed clock so timer maths is deterministic. */
+function clock(start = 1_000_000) {
+  const state = { now: start };
+  return { now: () => state.now, advance: (ms) => (state.now += ms), state };
+}
+
+const [PUZZLE, SOLUTION] = PUZZLES.easy[0];
+
+function newGame(spec = {}) {
+  const c = clock();
+  return { game: new Game({ puzzle: PUZZLE, solution: SOLUTION, key: 'easy:0', difficulty: 'easy', now: c.now, ...spec }), clock: c };
+}
+
+/** Plays the solution into a fresh game (returns the game). */
+function solveOut(game) {
+  for (let i = 0; i < CELLS; i++) if (!game.isGiven(i)) game.input(i, game.solution[i]);
+  return game;
+}
+
+test('a new game starts playing with clues loaded and no player values', () => {
+  const { game } = newGame();
+  assert.equal(game.status, 'playing');
+  assert.equal(game.mistakes, 0);
+  assert.equal(game.hints, 0);
+  assert.equal(game.canUndo(), false);
+  for (let i = 0; i < CELLS; i++) {
+    if (game.isGiven(i)) assert.equal(game.valueAt(i), parsePuzzle(PUZZLE)[i]);
+    else assert.equal(game.valueAt(i), EMPTY);
+  }
+});
+
+test('input fills a cell, records a mistake against the solution, and blocks givens', () => {
+  const { game } = newGame();
+  const open = [...Array(CELLS).keys()].find((i) => !game.isGiven(i));
+  const wrong = game.solution[open] === 1 ? 2 : 1;
+
+  const bad = game.input(open, wrong);
+  assert.equal(bad.changed, true);
+  assert.equal(bad.mistake, true);
+  assert.equal(game.mistakes, 1, 'a wrong fill is counted once');
+
+  const repeat = game.input(open, wrong);
+  assert.equal(repeat.changed, false, 'the same digit again is a no-op');
+  assert.equal(game.mistakes, 1, 'and does not double-count');
+
+  const good = game.input(open, game.solution[open]);
+  assert.equal(good.changed, true);
+  assert.equal(good.mistake, false);
+
+  const given = [...Array(CELLS).keys()].find((i) => game.isGiven(i));
+  assert.equal(game.input(given, 5).changed, false, 'clues are immutable');
+  assert.equal(game.mistakes, 1);
+});
+
+test('mistakes stay accurate when a wrong value is undone and cleared', () => {
+  const { game } = newGame();
+  const open = [...Array(CELLS).keys()].find((i) => !game.isGiven(i));
+  game.input(open, game.solution[open] === 1 ? 2 : 1);
+  assert.equal(game.mistakes, 1);
+  game.undo();
+  assert.equal(game.valueAt(open), EMPTY);
+  assert.equal(game.mistakes, 1, 'undo restores the board, not the mistake counter');
+});
+
+test('notes mode toggles marks, never fills, and never counts a mistake', () => {
+  const { game } = newGame();
+  game.toggleNotesMode();
+  const open = [...Array(CELLS).keys()].find((i) => !game.isGiven(i));
+  assert.equal(game.input(open, 4).changed, true);
+  assert.equal(game.notesAt(open) & (1 << 4), 1 << 4);
+  assert.equal(game.valueAt(open), EMPTY);
+  assert.equal(game.mistakes, 0);
+
+  // adding an existing note changes nothing (no undo entry either)
+  const undoDepth = game.undoStack.length;
+  assert.equal(game.input(open, 4).changed, false);
+  assert.equal(game.undoStack.length, undoDepth);
+
+  // notes are dropped where the digit lands
+  game.toggleNotesMode();
+  const peer = PEERS[open].find((p) => !game.isGiven(p) && (game.notesAt(p) & (1 << 4)) === 0);
+  game.notes[peer] |= 1 << 4;
+  game.input(open, game.solution[open] === 4 ? 5 : game.solution[open]);
+  assert.equal(game.notesAt(open), 0, 'the filled cell loses its own notes');
+});
+
+test('notes cannot exist in a filled cell', () => {
+  const { game } = newGame();
+  const open = [...Array(CELLS).keys()].find((i) => !game.isGiven(i));
+  game.input(open, game.solution[open]);
+  game.toggleNotesMode();
+  assert.equal(game.input(open, 3).changed, false);
+});
+
+test('erase removes a value first, then notes', () => {
+  const { game } = newGame();
+  const open = [...Array(CELLS).keys()].find((i) => !game.isGiven(i));
+  game.input(open, game.solution[open]);
+  game.notes[open] = 0b10010;
+  assert.equal(game.erase(open).changed, true);
+  assert.equal(game.valueAt(open), EMPTY);
+  assert.equal(game.notesAt(open), 0b10010, 'value removal keeps notes');
+  assert.equal(game.erase(open).changed, true);
+  assert.equal(game.notesAt(open), 0);
+  assert.equal(game.erase(open).changed, false, 'nothing left to erase');
+  const given = [...Array(CELLS).keys()].find((i) => game.isGiven(i));
+  assert.equal(game.erase(given).changed, false);
+});
+
+test('undo/redo restores board and notes, and clears redo on a new move', () => {
+  const { game } = newGame();
+  const a = [...Array(CELLS).keys()].find((i) => !game.isGiven(i));
+  const isolated = [...Array(CELLS).keys()].find((i) => !game.isGiven(i) && !PEERS[i].includes(a));
+
+  game.toggleNotesMode();
+  game.input(a, 7); // a note, so undo must restore the overlay too
+  game.toggleNotesMode();
+  game.input(isolated, game.solution[isolated]);
+
+  assert.equal(game.undo(), true);
+  assert.equal(game.valueAt(isolated), EMPTY, 'undo removes the fill');
+  assert.equal(game.notesAt(a) & (1 << 7), 1 << 7, 'the earlier note survives');
+  assert.equal(game.undo(), true);
+  assert.equal(game.notesAt(a), 0, 'undo removes the note');
+  assert.equal(game.undo(), false, 'history is exhausted');
+
+  assert.equal(game.redo(), true);
+  assert.equal(game.notesAt(a) & (1 << 7), 1 << 7, 'redo restores the note');
+  assert.equal(game.redo(), true);
+  assert.equal(game.valueAt(isolated), game.solution[isolated], 'redo restores the fill');
+  assert.equal(game.canRedo(), false);
+
+  game.input(a, game.solution[a]);
+  assert.equal(game.canRedo(), false, 'a new move invalidates the redo stack');
+  assert.equal(game.redo(), false);
+});
+
+test('clearDigit wipes player values but keeps clues', () => {
+  const { game } = newGame();
+  const digit = 3;
+  const open = [...Array(CELLS).keys()].filter((i) => !game.isGiven(i) && game.solution[i] === digit).slice(0, 2);
+  for (const i of open) game.input(i, digit);
+  const clueCountBefore = [...Array(CELLS).keys()].filter((i) => game.isGiven(i) && game.valueAt(i) === digit).length;
+  assert.equal(game.clearDigit(digit).changed, true);
+  for (const i of open) assert.equal(game.valueAt(i), EMPTY);
+  const clueCountAfter = [...Array(CELLS).keys()].filter((i) => game.isGiven(i) && game.valueAt(i) === digit).length;
+  assert.equal(clueCountAfter, clueCountBefore);
+  game.undo();
+  for (const i of open) assert.equal(game.valueAt(i), digit, 'clearDigit is one undo step');
+});
+
+test('the clock accumulates only while playing', () => {
+  const { game, clock: c } = newGame();
+  game.pause();
+  c.advance(60_000);
+  assert.equal(game.elapsedMs(), 0, 'time away while paused is free');
+  game.start();
+  c.advance(10_000);
+  assert.equal(game.elapsedMs(), 10_000);
+  game.pause();
+  c.advance(120_000);
+  assert.equal(game.elapsedMs(), 10_000);
+  game.start();
+  c.advance(5_000);
+  assert.equal(game.elapsedMs(), 15_000, 'pauses compose');
+});
+
+test('pause freezes the clock and the board until resume', () => {
+  const { game, clock: c } = newGame();
+  const open = [...Array(CELLS).keys()].filter((i) => !game.isGiven(i));
+  game.start();
+  c.advance(2_000);
+  game.pause();
+  assert.equal(game.status, 'paused');
+  c.advance(90_000);
+  assert.equal(game.elapsedMs(), 2_000, 'time away while paused is free');
+  assert.equal(game.input(open[0], game.solution[open[0]]).changed, false, 'no input through the veil');
+  assert.equal(game.hint().changed, false, 'no hints while paused');
+  assert.equal(game.erase(open[0]).changed, false);
+
+  game.togglePause();
+  assert.equal(game.status, 'playing');
+  c.advance(3_000);
+  assert.equal(game.elapsedMs(), 5_000, 'the clock picks up where it stopped');
+  assert.equal(game.input(open[0], game.solution[open[0]]).changed, true);
+});
+
+test('hint reveals the selected cell, respects its limit, and prunes notes', () => {
+  const { game } = newGame();
+  const open = [...Array(CELLS).keys()].find((i) => !game.isGiven(i));
+  game.select(open);
+  game.notes[open] = 0b1111111110;
+  const result = game.hint();
+  assert.equal(result.changed, true);
+  assert.equal(game.valueAt(open), game.solution[open]);
+  assert.equal(game.notesAt(open), 0);
+  assert.equal(result.remaining, HINT_LIMIT - 1);
+  assert.equal(game.mistakes, 0, 'a hint is never a mistake');
+
+  // further hints walk on to fresh cells instead of repeating the first
+  game.hint();
+  const third = game.hint();
+  assert.equal(game.hints, HINT_LIMIT);
+  assert.equal(third.remaining, 0);
+  assert.equal(game.hint().changed, false, 'hints run out');
+  assert.equal(game.valueAt(open), game.solution[open], 'the first hint persists');
+  assert.notEqual(third.cell, open, 'each hint lands on a different cell');
+
+  game.undo();
+  assert.equal(game.valueAt(third.cell), EMPTY, 'the last hint can be undone');
+  assert.equal(game.hints, HINT_LIMIT, 'undo restores the board, not the hint budget');
+});
+
+test('hint prefers the selected cell but repairs a wrong one elsewhere', () => {
+  const { game } = newGame();
+  const open = [...Array(CELLS).keys()].filter((i) => !game.isGiven(i));
+  const [first, second] = open;
+
+  game.select(first); // empty: a hint fills the selection itself
+  assert.equal(game.hint().cell, first);
+  assert.equal(game.valueAt(first), game.solution[first]);
+
+  // selection is now correct, so the hint goes to the cell the player broke
+  game.input(second, game.solution[second] === 1 ? 2 : 1);
+  game.select(first);
+  const result = game.hint();
+  assert.equal(result.cell, second, 'a known-bad cell takes priority');
+  assert.equal(game.valueAt(second), game.solution[second]);
+});
+
+test('wrongCells and conflicts report the two ways a board can be wrong', () => {
+  const { game } = newGame();
+  const cell = [...Array(CELLS).keys()].find((i) => !game.isGiven(i));
+  const row = Math.floor(cell / 9);
+
+  // a clue in the same row: copying its digit is both a rule clash and wrong
+  const clueCell = [...Array(9).keys()].map((c) => row * 9 + c).find((c) => c !== cell && game.isGiven(c));
+  game.input(cell, game.valueAt(clueCell));
+  assert.equal(game.conflicts()[cell], 1, 'duplicate in the row');
+  assert.equal(game.wrongCells()[cell], 1);
+
+  game.erase(cell);
+  // a digit no peer holds yet: legal, but still wrong if it is not the solution
+  const legalButWrong = [1, 2, 3, 4, 5, 6, 7, 8, 9].find(
+    (d) => d !== game.solution[cell] && !PEERS[cell].some((p) => game.valueAt(p) === d),
+  );
+  game.input(cell, legalButWrong);
+  assert.equal(game.conflicts()[cell], 0, 'no rule clash');
+  assert.equal(game.wrongCells()[cell], 1, 'still wrong against the solution');
+
+  game.input(cell, game.solution[cell]);
+  assert.equal(game.conflicts()[cell], 0);
+  assert.equal(game.wrongCells()[cell], 0, 'the right digit clears both');
+});
+
+test('digitCounts and remainingFor track the digit pad', () => {
+  const { game } = newGame();
+  const target = 5;
+  assert.equal(game.remainingFor(target) <= 9, true);
+  const open = [...Array(CELLS).keys()].filter((i) => !game.isGiven(i) && game.solution[i] === target);
+  const before = game.remainingFor(target);
+  game.input(open[0], target);
+  assert.equal(game.remainingFor(target), before - 1);
+  const counts = game.digitCounts();
+  let placed = 0;
+  for (let i = 0; i < CELLS; i++) if (game.valueAt(i) === target) placed++;
+  assert.equal(counts[target], placed);
+});
+
+test('filling the board with the solution wins and freezes the clock', () => {
+  const { game, clock: c } = newGame();
+  const order = [...Array(CELLS).keys()].filter((i) => !game.isGiven(i));
+  for (const i of order) {
+    game.input(i, game.solution[i]);
+    c.advance(1000);
+  }
+  assert.equal(game.status, 'won');
+  const frozen = game.elapsedMs();
+  assert.ok(frozen > 0);
+  c.advance(600_000);
+  assert.equal(game.elapsedMs(), frozen, 'the clock stops on the win');
+
+  // a won board ignores further play
+  const open = order[0];
+  assert.equal(game.undo(), false, 'no undoing a finished game');
+  assert.equal(game.status, 'won');
+  assert.equal(game.input(open, 3).changed, false);
+  assert.equal(game.hint().changed, false);
+});
+
+test('a complete but incorrect board is not a win', () => {
+  const { game } = newGame();
+  const free = [...Array(CELLS).keys()].filter((i) => !game.isGiven(i));
+  for (const i of free) game.input(i, game.solution[i]);
+  assert.equal(game.status, 'won');
+
+  const last = free[free.length - 1];
+  game.status = 'playing';
+  game.grid[last] = game.solution[last] === 1 ? 2 : 1;
+  assert.equal(game.isComplete(), false, 'the swapped digit clashes in its row');
+  assert.equal(game.matchesSolution(), false);
+  assert.equal(game.checkWin(), false);
+  assert.equal(game.status, 'playing');
+});
+
+test('toJSON/fromJSON round-trips a mid-game save, frozen', () => {
+  const { game, clock: c } = newGame();
+  const open = [...Array(CELLS).keys()].filter((i) => !game.isGiven(i));
+  game.select(open[2]);
+  game.toggleNotesMode();
+  game.input(open[0], 6);
+  game.input(open[1], 7);
+  game.toggleNotesMode();
+  game.input(open[3], game.solution[open[3]] === 1 ? 2 : 1); // a mistake
+  c.advance(45_000);
+  game.pause();
+
+  const data = JSON.parse(JSON.stringify(game.toJSON()));
+  const restored = Game.fromJSON(data, { puzzle: PUZZLE, solution: SOLUTION, now: clock().now });
+  assert.ok(restored);
+  assert.equal(restored.key, 'easy:0');
+  assert.deepEqual(Array.from(restored.grid), Array.from(game.grid));
+  assert.deepEqual(Array.from(restored.notes), Array.from(game.notes));
+  assert.equal(restored.mistakes, game.mistakes);
+  assert.equal(restored.hints, game.hints);
+  assert.equal(restored.elapsedMs(), game.elapsedMs());
+  assert.equal(restored.selected, open[2]);
+  assert.equal(restored.notesMode, false);
+  assert.equal(restored.status, 'paused', 'a save resumes paused');
+  assert.equal(restored.canUndo(), false, 'history is not serialised');
+
+  assert.equal(Game.fromJSON(null, { puzzle: PUZZLE, solution: SOLUTION }), null);
+  assert.equal(Game.fromJSON({ v: 2 }, { puzzle: PUZZLE, solution: SOLUTION }), null);
+});
+
+test('fromJSON survives garbage and rejects a mismatched board length', () => {
+  const restored = Game.fromJSON(
+    { v: 1, grid: 'nonsense', notes: ['x', null], mistakes: 'abc', hints: -3, accumulated: 'NaN', selected: 999 },
+    { puzzle: PUZZLE, solution: SOLUTION },
+  );
+  assert.ok(restored);
+  assert.deepEqual(Array.from(restored.grid), Array.from(parsePuzzle(PUZZLE)), 'bad grid falls back to clues');
+  assert.equal(restored.mistakes, 0);
+  assert.equal(restored.hints, 0);
+  assert.equal(restored.elapsedMs(), 0);
+  assert.equal(restored.selected, -1, 'an out-of-range selection is dropped');
+  assert.equal(restored.notesAt(0), 0);
+});

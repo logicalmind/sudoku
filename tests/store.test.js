@@ -1,0 +1,101 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { createStore } from '../js/store.js';
+import { dailySpec } from '../js/daily.js';
+
+/** Minimal localStorage double; `poison` makes every access throw. */
+function fakeStorage(initial = {}) {
+  const data = new Map(Object.entries(initial));
+  return {
+    getItem: (k) => (data.has(k) ? data.get(k) : null),
+    setItem: (k, v) => data.set(k, String(v)),
+    removeItem: (k) => data.delete(k),
+    dump: () => Object.fromEntries(data),
+  };
+}
+
+test('round-trips theme, difficulty and cursor', () => {
+  const store = createStore(fakeStorage());
+  assert.equal(store.getTheme(), null, 'nothing stored yet');
+  store.setTheme('dark');
+  assert.equal(store.getTheme(), 'dark');
+
+  store.setDifficulty('expert');
+  assert.equal(store.getDifficulty(), 'expert');
+
+  assert.equal(store.getPuzzleIndex('hard'), 0, 'unknown mode starts at zero');
+  store.setPuzzleIndex('hard', 5);
+  store.setPuzzleIndex('easy', 2);
+  assert.equal(store.getPuzzleIndex('hard'), 5, 'one tier does not clobber another');
+  assert.equal(store.getPuzzleIndex('easy'), 2);
+});
+
+test('a storage backend that throws still serves the session', () => {
+  const store = createStore({
+    getItem() { throw new Error('denied'); },
+    setItem() { throw new Error('denied'); },
+    removeItem() { throw new Error('denied'); },
+  });
+  store.setTheme('light');
+  assert.equal(store.getTheme(), 'light', 'in-memory fallback keeps the value');
+  store.saveGame({ key: 'x' });
+  assert.deepEqual(store.loadSave('x'), { key: 'x' });
+});
+
+test('corrupt values degrade to no data and are dropped', () => {
+  const storage = fakeStorage({
+    'sudoku.v1.theme': 'neither-light-nor-dark',
+    'sudoku.v1.cursor': '{{{not json',
+    'sudoku.v1.best': 'null',
+    'sudoku.v1.save': 'also not json',
+  });
+  const store = createStore(storage);
+  assert.equal(store.getTheme(), null);
+  assert.equal(store.getPuzzleIndex('easy'), 0);
+  assert.deepEqual(store.getAllBest(), {});
+  assert.equal(store.loadSave('any'), null);
+  assert.equal(storage.dump()['sudoku.v1.cursor'], undefined, 'the bad value is cleared');
+});
+
+test('loadSave only resumes the puzzle it was written for', () => {
+  const store = createStore(fakeStorage());
+  store.saveGame({ key: 'easy:3', status: 'playing' });
+  assert.deepEqual(store.loadSave('easy:3'), { key: 'easy:3', status: 'playing' });
+  assert.equal(store.loadSave('easy:4'), null, 'a save for another puzzle is ignored');
+  store.clearSave();
+  assert.equal(store.loadSave('easy:3'), null);
+});
+
+test('recordBest keeps the fastest time and reports the record', () => {
+  const store = createStore(fakeStorage());
+  assert.equal(store.getBest('easy'), null);
+
+  let r = store.recordBest('easy', { timeMs: 60_000, mistakes: 2, hints: 1 });
+  assert.equal(r.isRecord, true);
+  r = store.recordBest('easy', { timeMs: 45_000, mistakes: 5, hints: 3 });
+  assert.equal(r.isRecord, true, 'a faster time wins regardless of mistakes');
+  assert.deepEqual(r.best, { timeMs: 45_000, mistakes: 5, hints: 3 });
+
+  r = store.recordBest('easy', { timeMs: 50_000, mistakes: 0, hints: 0 });
+  assert.equal(r.isRecord, false);
+  assert.equal(r.best.timeMs, 45_000, 'a slower time leaves the record alone');
+
+  store.recordBest('medium', { timeMs: 10_000, mistakes: 0, hints: 0 });
+  assert.deepEqual(Object.keys(store.getAllBest()).sort(), ['easy', 'medium']);
+});
+
+test('the daily spec is stable per date and varies across dates', () => {
+  const today = dailySpec(new Date(2026, 11, 2));
+  assert.equal(today.key, 'daily:2026-12-02');
+  assert.deepEqual(
+    [today.puzzle, today.solution, today.difficulty],
+    [dailySpec(new Date(2026, 11, 2, 23, 59)).puzzle, today.solution, today.difficulty],
+    'the same local date always yields the same puzzle and tier',
+  );
+  assert.match(today.label, /\d/, 'the label is a locale-formatted date');
+  assert.notEqual(today.label, dailySpec(new Date(2026, 11, 3)).label);
+  assert.ok(today.puzzle.includes('.'), 'the daily is a puzzle, not a solution');
+  assert.notEqual(dailySpec(new Date(2026, 11, 3)).puzzle, today.puzzle);
+  assert.notEqual(dailySpec(new Date(2027, 0, 1)).key, today.key);
+});

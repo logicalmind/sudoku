@@ -1,0 +1,117 @@
+// localStorage wrapper. Every read is defensive: a corrupt or foreign value
+// degrades to "no data" rather than throwing at boot. Falls back to memory when
+// storage is unavailable (Safari private mode, file:// quirks).
+
+const PREFIX = 'sudoku.v1.';
+const KEYS = {
+  save: `${PREFIX}save`,
+  theme: `${PREFIX}theme`,
+  difficulty: `${PREFIX}difficulty`,
+  cursor: `${PREFIX}cursor`,
+  best: `${PREFIX}best`,
+};
+
+export function createStore(source) {
+  const memory = new Map();
+  const backend = {
+    get(key) {
+      try {
+        const value = source.getItem(key);
+        return value === null ? memory.get(key) ?? null : value;
+      } catch {
+        return memory.get(key) ?? null;
+      }
+    },
+    set(key, value) {
+      memory.set(key, value);
+      try {
+        source.setItem(key, value);
+      } catch {
+        /* quota or disabled storage: in-memory copy still serves this session */
+      }
+    },
+    remove(key) {
+      memory.delete(key);
+      try {
+        source.removeItem(key);
+      } catch {
+        /* ignore */
+      }
+    },
+  };
+
+  const readJSON = (key) => {
+    const raw = backend.get(key);
+    if (raw === null) return null;
+    try {
+      return JSON.parse(raw);
+    } catch {
+      backend.remove(key);
+      return null;
+    }
+  };
+
+  return {
+    // theme + last difficulty
+    getTheme() {
+      const value = backend.get(KEYS.theme);
+      return value === 'light' || value === 'dark' ? value : null;
+    },
+    setTheme(theme) {
+      backend.set(KEYS.theme, theme);
+    },
+    getDifficulty() {
+      const value = backend.get(KEYS.difficulty);
+      return typeof value === 'string' && value.length ? value : null;
+    },
+    setDifficulty(mode) {
+      backend.set(KEYS.difficulty, mode);
+    },
+
+    // which puzzle of the tier is next
+    getPuzzleIndex(mode) {
+      const cursor = readJSON(KEYS.cursor);
+      const n = cursor && Number(cursor[mode]);
+      return Number.isInteger(n) && n >= 0 ? n : 0;
+    },
+    setPuzzleIndex(mode, index) {
+      const cursor = readJSON(KEYS.cursor) ?? {};
+      cursor[mode] = index;
+      backend.set(KEYS.cursor, JSON.stringify(cursor));
+    },
+
+    // in-progress game
+    saveGame(data) {
+      backend.set(KEYS.save, JSON.stringify(data));
+    },
+    loadSave(key) {
+      const data = readJSON(KEYS.save);
+      if (!data || data.key !== key) return null;
+      return data;
+    },
+    clearSave() {
+      backend.remove(KEYS.save);
+    },
+
+    // best times per difficulty ('daily' included)
+    getAllBest() {
+      const best = readJSON(KEYS.best);
+      return best && typeof best === 'object' ? best : {};
+    },
+    getBest(mode) {
+      const entry = this.getAllBest()[mode];
+      return entry && Number.isFinite(entry.timeMs) ? entry : null;
+    },
+    /** Keeps the fastest time; mistakes/hints travel with the record. */
+    recordBest(mode, { timeMs, mistakes, hints }) {
+      const all = this.getAllBest();
+      const previous = all[mode];
+      const isRecord = !previous || timeMs < previous.timeMs;
+      if (isRecord) {
+        all[mode] = { timeMs, mistakes, hints };
+        backend.set(KEYS.best, JSON.stringify(all));
+      }
+      return { isRecord, best: all[mode] };
+    },
+  };
+}

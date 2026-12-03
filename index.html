@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sudoku</title>
+<meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<header class="topbar">
+  <h1 class="wordmark">Sudoku</h1>
+  <div class="topbar-actions">
+    <div class="clock" id="clock" role="timer" aria-live="off">0:00</div>
+    <button class="icon-btn" id="pauseBtn" title="Pause (p)" aria-label="Pause">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="5" width="3.5" height="14" rx="1"/><rect x="13.5" y="5" width="3.5" height="14" rx="1"/></svg>
+    </button>
+    <button class="icon-btn" id="themeBtn" title="Toggle theme (t)" aria-label="Toggle theme">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 4a8 8 0 0 0 0 16z"/></svg>
+    </button>
+  </div>
+</header>
+
+<nav class="difficulty-bar" id="difficultyBar" aria-label="Difficulty">
+  <button class="diff-btn" data-difficulty="easy">Easy</button>
+  <button class="diff-btn" data-difficulty="medium">Medium</button>
+  <button class="diff-btn" data-difficulty="hard">Hard</button>
+  <button class="diff-btn" data-difficulty="expert">Expert</button>
+  <button class="diff-btn diff-btn-daily" data-difficulty="daily">Daily</button>
+</nav>
+
+<main class="stage">
+  <section class="board-wrap">
+    <div class="board" id="board" role="grid" aria-label="Sudoku board"></div>
+    <div class="board-veil" id="veil" hidden>
+      <p class="veil-title" id="veilTitle">Paused</p>
+      <button class="btn btn-primary" id="veilBtn">Resume</button>
+    </div>
+  </section>
+
+  <section class="controls">
+    <div class="status">
+      <span class="status-label" id="statusLabel">Easy 1</span>
+      <span class="status-sep"></span>
+      <span class="stat">Mistakes <b id="mistakes">0</b></span>
+      <span class="stat">Hints <b id="hints">0</b>/3</span>
+      <span class="status-sep"></span>
+      <span class="stat">Best <b id="bestTime">—</b></span>
+    </div>
+
+    <div class="pad" id="pad" aria-label="Digits">
+      <button class="pad-digit" data-digit="1">1</button>
+      <button class="pad-digit" data-digit="2">2</button>
+      <button class="pad-digit" data-digit="3">3</button>
+      <button class="pad-digit" data-digit="4">4</button>
+      <button class="pad-digit" data-digit="5">5</button>
+      <button class="pad-digit" data-digit="6">6</button>
+      <button class="pad-digit" data-digit="7">7</button>
+      <button class="pad-digit" data-digit="8">8</button>
+      <button class="pad-digit" data-digit="9">9</button>
+    </div>
+
+    <div class="toolrow">
+      <button class="tool" id="undoBtn" title="Undo (u)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7 4 12l5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 12h9a5 5 0 0 1 0 10h-2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <span>Undo</span>
+      </button>
+      <button class="tool" id="redoBtn" title="Redo (r)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 7l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 12h-9a5 5 0 0 0 0 10h2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <span>Redo</span>
+      </button>
+      <button class="tool" id="eraseBtn" title="Erase (backspace)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h12v14H8L2 12z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M11 9l6 6M17 9l-6 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        <span>Erase</span>
+      </button>
+      <button class="tool" id="notesBtn" title="Notes (n)" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l3.5-.8L20 6.7 17.3 4 4.8 16.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M15.5 5.8l2.7 2.7" stroke="currentColor" stroke-width="1.6"/></svg>
+        <span>Notes</span>
+      </button>
+      <button class="tool" id="hintBtn" title="Hint (h)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a6 6 0 0 0-3.5 10.9V17h7v-3.1A6 6 0 0 0 12 3z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9.5 20h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <span>Hint</span>
+      </button>
+      <button class="tool" id="newBtn" title="New puzzle (x)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M20 4v4h-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>New</span>
+      </button>
+    </div>
+
+    <details class="best-board" id="bestBoard">
+      <summary>Best times</summary>
+      <table class="best-table">
+        <thead><tr><th>Difficulty</th><th>Time</th><th>Mistakes</th><th>Hints</th></tr></thead>
+        <tbody id="bestRows"></tbody>
+      </table>
+    </details>
+
+    <p class="hintline">
+      Arrows move · 1–9 fill · backspace erases · <kbd>n</kbd> notes · <kbd>u</kbd>/<kbd>r</kbd> undo/redo ·
+      <kbd>h</kbd> hint · <kbd>p</kbd> pause · <kbd>?</kbd> shortcuts
+    </p>
+  </section>
+</main>
+
+<div class="modal" id="winModal" hidden role="dialog" aria-modal="true" aria-labelledby="winTitle">
+  <div class="modal-card">
+    <p class="modal-kicker" id="winKicker">Solved</p>
+    <h2 id="winTitle">Nice.</h2>
+    <dl class="win-stats">
+      <div><dt>Time</dt><dd id="winTime">0:00</dd></div>
+      <div><dt>Mistakes</dt><dd id="winMistakes">0</dd></div>
+      <div><dt>Hints</dt><dd id="winHints">0</dd></div>
+      <div><dt>Best</dt><dd id="winBest">—</dd></div>
+    </dl>
+    <p class="modal-note" id="winNote" hidden>New best time.</p>
+    <div class="modal-actions">
+      <button class="btn btn-primary" id="winNew">Next puzzle</button>
+      <button class="btn" id="winClose">Look at board</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="helpModal" hidden role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+  <div class="modal-card">
+    <p class="modal-kicker">Keyboard</p>
+    <h2 id="helpTitle">Shortcuts</h2>
+    <table class="key-table">
+      <tbody>
+        <tr><td><kbd>←↑→↓</kbd> / <kbd>hjkl</kbd></td><td>Move selection</td></tr>
+        <tr><td><kbd>1</kbd>–<kbd>9</kbd></td><td>Fill selected cell</td></tr>
+        <tr><td><kbd>shift</kbd> + <kbd>1</kbd>–<kbd>9</kbd></td><td>Clear every copy of that digit</td></tr>
+        <tr><td><kbd>backspace</kbd> <kbd>0</kbd> <kbd>delete</kbd></td><td>Erase value, then notes</td></tr>
+        <tr><td><kbd>n</kbd></td><td>Toggle pencil notes</td></tr>
+        <tr><td><kbd>u</kbd> / <kbd>r</kbd></td><td>Undo / redo</td></tr>
+        <tr><td><kbd>h</kbd></td><td>Hint (3 per game)</td></tr>
+        <tr><td><kbd>p</kbd> <kbd>space</kbd></td><td>Pause / resume</td></tr>
+        <tr><td><kbd>x</kbd></td><td>New puzzle</td></tr>
+        <tr><td><kbd>t</kbd></td><td>Toggle theme</td></tr>
+        <tr><td><kbd>?</kbd> / <kbd>esc</kbd></td><td>Open / close this panel</td></tr>
+      </tbody>
+    </table>
+    <div class="modal-actions">
+      <button class="btn btn-primary" id="helpClose">Close</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

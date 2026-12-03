@@ -1,0 +1,330 @@
+// Game state machine: rules, notes, undo/redo, hints, mistakes, clock. No DOM,
+// no storage — js/app.js owns rendering and persistence, tests drive this directly.
+
+import {
+  CELLS,
+  EMPTY,
+  findConflicts,
+  formatGrid,
+  isSolved,
+  parsePuzzle,
+  pruneNotes,
+} from './engine.js';
+
+export const HINT_LIMIT = 3;
+const HISTORY_LIMIT = 200;
+
+export class Game {
+  /**
+   * @param {object} spec
+   * @param {string} spec.puzzle 81-char puzzle string
+   * @param {string} spec.solution 81-char solution string (shipped alongside)
+   * @param {string} [spec.key] identity used for saves and best times
+   * @param {string} [spec.difficulty]
+   * @param {string} [spec.label]
+   * @param {() => number} [spec.now] clock injectable for tests
+   */
+  constructor({ puzzle, solution, key = '', difficulty = '', label = '', now = () => Date.now() }) {
+    this.puzzle = parsePuzzle(puzzle);
+    this.solution = parsePuzzle(solution);
+    this.given = new Uint8Array(CELLS);
+    for (let i = 0; i < CELLS; i++) this.given[i] = this.puzzle[i] === EMPTY ? 0 : 1;
+    this.key = key;
+    this.difficulty = difficulty;
+    this.label = label;
+    this.now = now;
+
+    this.grid = Uint8Array.from(this.puzzle);
+    this.notes = new Uint16Array(CELLS);
+    this.selected = -1;
+    this.notesMode = false;
+    this.mistakes = 0;
+    this.hints = 0;
+    this.status = 'playing'; // 'playing' | 'paused' | 'won'
+
+    this.undoStack = [];
+    this.redoStack = [];
+
+    // clock: accumulated ms + the instant the current run started (0 when stopped)
+    this.accumulated = 0;
+    this.runFrom = 0;
+  }
+
+  // -- clock ---------------------------------------------------------------
+
+  elapsedMs() {
+    return this.accumulated + (this.runFrom ? this.now() - this.runFrom : 0);
+  }
+
+  /** Starts (or resumes) the clock. A won game never runs again. */
+  start() {
+    if (this.status === 'won' || this.runFrom) return;
+    this.status = 'playing';
+    this.runFrom = this.now();
+  }
+
+  /** Stops the clock and freezes the board; `start`/player input resumes it. */
+  pause() {
+    if (this.status === 'won') return;
+    if (this.runFrom) {
+      this.accumulated += this.now() - this.runFrom;
+      this.runFrom = 0;
+    }
+    this.status = 'paused';
+  }
+
+  togglePause() {
+    if (this.status === 'won') return;
+    if (this.status === 'paused' || !this.runFrom) this.start();
+    else this.pause();
+  }
+
+  // -- queries -------------------------------------------------------------
+
+  isGiven(index) {
+    return this.given[index] === 1;
+  }
+
+  valueAt(index) {
+    return this.grid[index];
+  }
+
+  notesAt(index) {
+    return this.notes[index];
+  }
+
+  /** Cells whose digit contradicts the shipped solution. */
+  wrongCells() {
+    const flags = new Uint8Array(CELLS);
+    for (let i = 0; i < CELLS; i++) flags[i] = this.grid[i] !== EMPTY && this.grid[i] !== this.solution[i] ? 1 : 0;
+    return flags;
+  }
+
+  /** Cells breaking row/col/box uniqueness, independent of the solution. */
+  conflicts() {
+    return findConflicts(this.grid);
+  }
+
+  /** Digits already placed `count` times: the pad dims them at 9. */
+  digitCounts() {
+    const counts = new Int8Array(10);
+    for (let i = 0; i < CELLS; i++) counts[this.grid[i]]++;
+    return counts;
+  }
+
+  remainingFor(digit) {
+    let n = 0;
+    for (let i = 0; i < CELLS; i++) if (this.grid[i] === digit) n++;
+    return 9 - n;
+  }
+
+  isComplete() {
+    return isSolved(this.grid);
+  }
+
+  /** True when every cell matches the solution — the real win test. */
+  matchesSolution() {
+    for (let i = 0; i < CELLS; i++) if (this.grid[i] !== this.solution[i]) return false;
+    return true;
+  }
+
+  // -- history -------------------------------------------------------------
+
+  snapshot() {
+    return {
+      grid: Uint8Array.from(this.grid),
+      notes: Uint16Array.from(this.notes),
+    };
+  }
+
+  restore(snap) {
+    this.grid.set(snap.grid);
+    this.notes.set(snap.notes);
+  }
+
+  pushHistory() {
+    this.undoStack.push(this.snapshot());
+    if (this.undoStack.length > HISTORY_LIMIT) this.undoStack.shift();
+    this.redoStack.length = 0;
+  }
+
+  canUndo() {
+    return this.undoStack.length > 0;
+  }
+
+  canRedo() {
+    return this.redoStack.length > 0;
+  }
+
+  undo() {
+    if (!this.canUndo() || this.status === 'won') return false;
+    this.redoStack.push(this.snapshot());
+    this.restore(this.undoStack.pop());
+    return true;
+  }
+
+  redo() {
+    if (!this.canRedo() || this.status === 'won') return false;
+    this.undoStack.push(this.snapshot());
+    this.restore(this.redoStack.pop());
+    return true;
+  }
+
+  // -- mutation ------------------------------------------------------------
+
+  select(index) {
+    if (index < 0 || index >= CELLS) return;
+    this.selected = index;
+  }
+
+  /**
+   * The one entry point for player input. In notes mode `digit` toggles a pencil
+   * mark and is never a mistake; otherwise it fills the cell. Returns whether the
+   * board changed, plus `mistake` so the UI can flash the cell.
+   */
+  input(cell, digit) {
+    if (this.status !== 'playing') return { changed: false };
+    if (cell < 0 || this.isGiven(cell)) return { changed: false };
+    if (digit < 1 || digit > 9) return { changed: false };
+    this.start();
+
+    if (this.notesMode) {
+      if (this.grid[cell] !== EMPTY) return { changed: false };
+      const bit = 1 << digit;
+      if (this.notes[cell] & bit) return { changed: false };
+      this.pushHistory();
+      this.notes[cell] |= bit;
+      return { changed: true };
+    }
+
+    if (this.grid[cell] === digit) return { changed: false };
+    this.pushHistory();
+    this.grid[cell] = digit;
+    pruneNotes(this.notes, cell, digit);
+    const mistake = this.grid[cell] !== this.solution[cell];
+    if (mistake) this.mistakes++;
+    this.checkWin();
+    return { changed: true, mistake };
+  }
+
+  /**
+   * Clears the cell. With a value present it removes the value only; on an empty
+   * cell it wipes that cell's notes, matching how players reach for backspace.
+   */
+  erase(cell) {
+    if (this.status !== 'playing') return { changed: false };
+    if (cell < 0 || this.isGiven(cell)) return { changed: false };
+    this.start();
+    if (this.grid[cell] !== EMPTY) {
+      this.pushHistory();
+      this.grid[cell] = EMPTY;
+      return { changed: true };
+    }
+    if (this.notes[cell] === 0) return { changed: false };
+    this.pushHistory();
+    this.notes[cell] = 0;
+    return { changed: true };
+  }
+
+  /** Removes every instance of `digit` from the board — the pad's long-press. */
+  clearDigit(digit) {
+    if (this.status !== 'playing') return { changed: false };
+    let changed = false;
+    for (let i = 0; i < CELLS; i++) {
+      if (this.grid[i] === digit && !this.isGiven(i)) {
+        if (!changed) this.pushHistory();
+        changed = true;
+        this.grid[i] = EMPTY;
+      }
+    }
+    return { changed };
+  }
+
+  toggleNotesMode() {
+    this.notesMode = !this.notesMode;
+    return this.notesMode;
+  }
+
+  /**
+   * Reveals the correct digit. Prefers the selected cell; otherwise the first
+   * empty-or-wrong cell, walking the board so repeated hints stay useful. A hint
+   * also lifts the cell's notes and never counts as a mistake.
+   */
+  hint() {
+    if (this.status !== 'playing') return { changed: false, remaining: HINT_LIMIT - this.hints };
+    if (this.hints >= HINT_LIMIT) return { changed: false, remaining: 0 };
+    const targets = [];
+    if (this.selected >= 0 && !this.isGiven(this.selected) && this.grid[this.selected] !== this.solution[this.selected]) {
+      targets.push(this.selected);
+    } else {
+      for (let i = 0; i < CELLS; i++) {
+        if (!this.isGiven(i) && this.grid[i] !== this.solution[i]) targets.push(i);
+      }
+    }
+    if (targets.length === 0) return { changed: false, remaining: HINT_LIMIT - this.hints };
+    this.start();
+    this.pushHistory();
+    const cell = targets[0];
+    this.grid[cell] = this.solution[cell];
+    pruneNotes(this.notes, cell, this.solution[cell]);
+    this.hints++;
+    this.selected = cell;
+    this.checkWin();
+    return { changed: true, cell, remaining: HINT_LIMIT - this.hints };
+  }
+
+  checkWin() {
+    if (this.status === 'won') return false;
+    if (!this.isComplete() || !this.matchesSolution()) return false;
+    if (this.runFrom) this.accumulated += this.now() - this.runFrom;
+    this.runFrom = 0;
+    this.status = 'won';
+    return true;
+  }
+
+  // -- persistence ---------------------------------------------------------
+
+  toJSON() {
+    return {
+      v: 1,
+      key: this.key,
+      difficulty: this.difficulty,
+      label: this.label,
+      grid: formatGrid(this.grid),
+      notes: Array.from(this.notes),
+      mistakes: this.mistakes,
+      hints: this.hints,
+      accumulated: this.elapsedMs(),
+      status: this.status,
+      selected: this.selected,
+      notesMode: this.notesMode,
+    };
+  }
+
+  /** Rebuilds a saved game. `now` must be injected so the clock stays frozen. */
+  static fromJSON(data, { puzzle, solution, now = () => Date.now() }) {
+    if (!data || data.v !== 1) return null;
+    const game = new Game({ puzzle, solution, key: data.key, difficulty: data.difficulty, label: data.label, now });
+    if (typeof data.grid === 'string' && data.grid.replace(/[^0-9.]/g, '').length === CELLS) {
+      game.grid = parsePuzzle(data.grid);
+    }
+    if (Array.isArray(data.notes) && data.notes.length === CELLS) {
+      game.notes = Uint16Array.from(data.notes, (n) => (Number.isInteger(n) ? n & 0x3ff : 0));
+    }
+    game.mistakes = nonNegative(data.mistakes);
+    game.hints = Math.min(HINT_LIMIT, nonNegative(data.hints));
+    game.accumulated = nonNegative(data.accumulated);
+    game.selected = Number.isInteger(data.selected) && data.selected >= 0 && data.selected < CELLS ? data.selected : -1;
+    game.notesMode = Boolean(data.notesMode);
+    // saves resume paused: the player decides when the clock runs again
+    game.status = data.status === 'won' ? 'won' : 'paused';
+    game.runFrom = 0;
+    game.checkWin();
+    return game;
+  }
+}
+
+function nonNegative(value) {
+  const n = Number(value);
+  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
+}
