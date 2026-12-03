@@ -247,12 +247,10 @@ body.is-won .clock { color: var(--success); }
 
 .cell:nth-child(9n) { border-right: 0; }
 .cell:nth-child(n + 73) { border-bottom: 0; }
-.cell:nth-child(3n) { border-right-color: var(--grid-strong); }
+.cell:nth-child(3n) { border-right-color: var(--grid-strong); border-right-width: 1px; }
 .cell:nth-child(n + 19):nth-child(-n + 27),
 .cell:nth-child(n + 46):nth-child(-n + 54) { border-bottom-color: var(--grid-strong); }
 .cell:nth-child(9n):nth-child(3n) { border-right-color: var(--grid-strong); }
-
-.cell:nth-child(3n) { border-right-width: 1px; }
 
 /* Four of the nine 3x3 boxes take --cell-shade so the block structure reads at
    a glance. :where() keeps this at the specificity of a bare class, so the peer,
@@ -265,7 +263,6 @@ body.is-won .clock { color: var(--success); }
 .cell.is-given { color: var(--given); font-weight: 600; }
 .cell.in-peer { background: var(--peer); }
 .cell.is-selected { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
-.cell.is-wrong { color: var(--error); background: var(--error-soft); }
 .cell.is-flash { animation: flash 420ms ease-out; }
 
 @keyframes flash {
@@ -293,6 +290,10 @@ body.is-won .clock { color: var(--success); }
   background: var(--same);
   box-shadow: inset 0 0 0 1px var(--accent);
 }
+
+/* after is-same-digit, equal specificity: a wrong cell that happens to share
+   the selected digit's value must keep its error tint */
+.cell.is-wrong { color: var(--error); background: var(--error-soft); }
 
 /* ---- veil (pause) ---- */
 
@@ -441,8 +442,6 @@ html[data-theme='dark'] .btn-primary { color: #10131a; }
   padding: 20px;
   background: rgb(10 12 16 / 0.5);
 }
-
-.modal[hidden] { display: none; }
 
 .modal-card {
   width: min(420px, 100%);
