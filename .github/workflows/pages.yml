@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       # No dependencies to install; the suite runs on a bare runtime.
       - run: npm test
 
@@ -45,3 +45,5 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+      # uploading is not deploying; this is what actually publishes the site
+      - uses: actions/deploy-pages@v4
