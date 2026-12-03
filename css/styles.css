@@ -359,9 +359,21 @@ body.has-mistakes #mistakes { color: var(--error); }
 
 body.notes-on .pad-digit { color: var(--muted); font-size: clamp(13px, 3.4vw, 17px); }
 
+/* number lock: the armed digit is the tool in hand (the selector carries the
+   body prefix so it outranks the dimmed notes-mode pad above), and the board
+   takes on the stamping affordance while the lock is live */
+.pad-digit.is-locked, body.notes-on .pad-digit.is-locked {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  font-size: clamp(16px, 4.4vw, 22px);
+}
+
+body.lock-on .cell { cursor: cell; }
+
 .toolrow {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(7, 1fr);
   gap: 6px;
 }
 
@@ -473,8 +485,12 @@ html[data-theme='dark'] .btn-primary { color: #10131a; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .cell:focus-visible { outline-offset: -2px; }
 
-@media (max-width: 420px) {
+/* seven tools share this track: labels give up before the phones-only block */
+@media (max-width: 560px) {
   .tool span { display: none; }
+}
+
+@media (max-width: 420px) {
   .tool { padding: 9px 2px; }
   .tool svg { width: 21px; height: 21px; }
   /* share the track instead of overflowing it, so Daily stays on screen */

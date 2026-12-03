@@ -39,6 +39,9 @@ export class Game {
     this.notes = new Uint16Array(CELLS);
     this.selected = -1;
     this.notesMode = false;
+    // number lock: with notes mode on, board input stamps this digit's note
+    this.numberLock = false;
+    this.lockedDigit = 0; // 0 = armed with no digit yet; lockActive() covers that
     this.mistakes = 0;
     this.hints = 0;
     this.status = 'playing'; // 'playing' | 'paused' | 'won'
@@ -186,13 +189,40 @@ export class Game {
   }
 
   /**
+   * True when board input stamps a pencil mark instead of a value: the lock is
+   * only ever live alongside notes mode, and it needs a digit to stamp.
+   */
+  lockActive() {
+    return this.numberLock && this.notesMode && this.lockedDigit >= 1 && this.lockedDigit <= 9;
+  }
+
+  /** The pad's lock tool. Arming it implies notes mode, which is all it can do. */
+  toggleNumberLock() {
+    this.numberLock = !this.numberLock;
+    if (this.numberLock) this.notesMode = true;
+    return this.numberLock;
+  }
+
+  /**
+   * Picks the digit the board stamps. While the lock is live a pad digit means
+   * "this one", never "fill the cell", so filling moves out of `input`.
+   */
+  chooseLockedDigit(digit) {
+    if (!Number.isInteger(digit) || digit < 1 || digit > 9) return false;
+    this.lockedDigit = digit;
+    return true;
+  }
+
+  /**
    * The one entry point for player input. In notes mode `digit` toggles a pencil
-   * mark and is never a mistake; otherwise it fills the cell. Returns whether the
-   * board changed, plus `mistake` so the UI can flash the cell.
+   * mark and is never a mistake; otherwise it fills the cell. With the number
+   * lock live `digit` is ignored — the locked digit is what gets toggled.
+   * Returns whether the board changed, plus `mistake` so the UI can flash the cell.
    */
   input(cell, digit) {
     if (this.status !== 'playing') return { changed: false };
     if (cell < 0 || this.isGiven(cell)) return { changed: false };
+    if (this.lockActive()) digit = this.lockedDigit;
     if (digit < 1 || digit > 9) return { changed: false };
     this.start();
 
@@ -250,8 +280,10 @@ export class Game {
     return { changed };
   }
 
+  /** Notes off releases the number lock: a locked pad could not fill anything. */
   toggleNotesMode() {
     this.notesMode = !this.notesMode;
+    if (!this.notesMode) this.numberLock = false;
     return this.notesMode;
   }
 
@@ -307,6 +339,8 @@ export class Game {
       status: this.status,
       selected: this.selected,
       notesMode: this.notesMode,
+      numberLock: this.numberLock,
+      lockedDigit: this.lockedDigit,
     };
   }
 
@@ -326,6 +360,9 @@ export class Game {
     game.accumulated = nonNegative(data.accumulated);
     game.selected = Number.isInteger(data.selected) && data.selected >= 0 && data.selected < CELLS ? data.selected : -1;
     game.notesMode = Boolean(data.notesMode);
+    // a locked pad cannot fill, so a save may only carry the lock with notes on
+    game.numberLock = Boolean(data.numberLock) && game.notesMode;
+    game.lockedDigit = Number.isInteger(data.lockedDigit) && data.lockedDigit >= 1 && data.lockedDigit <= 9 ? data.lockedDigit : 0;
     // A save must belong to the puzzle it resumes against: if the grid
     // contradicts the current clues (regenerated bank, hand-edited storage)
     // start fresh rather than show a board mixing two puzzles.

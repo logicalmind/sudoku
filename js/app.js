@@ -25,6 +25,7 @@ const el = {
   redoBtn: document.getElementById('redoBtn'),
   eraseBtn: document.getElementById('eraseBtn'),
   notesBtn: document.getElementById('notesBtn'),
+  lockBtn: document.getElementById('lockBtn'),
   hintBtn: document.getElementById('hintBtn'),
   newBtn: document.getElementById('newBtn'),
   veil: document.getElementById('veil'),
@@ -158,6 +159,16 @@ function render() {
     button.title = `Fill ${d} · Shift+click clears every ${d} you placed`;
   }
 
+  // while the lock is on the pad is a note picker, not a filler: the armed
+  // digit carries the pressed state so the choice is legible at a glance
+  const locked = game.numberLock ? game.lockedDigit : 0;
+  for (const button of el.pad.children) {
+    const d = Number(button.dataset.digit);
+    button.classList.toggle('is-locked', d === locked);
+    button.setAttribute('aria-pressed', String(d === locked));
+    if (locked) button.title = game.lockActive() ? `Lock ${d}'s notes to the board` : `Notes off — fill ${d}`;
+  }
+
   el.clock.textContent = formatTime(game.elapsedMs());
   el.mistakes.textContent = String(game.mistakes);
   el.hints.textContent = `${game.hints}`;
@@ -165,10 +176,15 @@ function render() {
   el.undoBtn.disabled = !game.canUndo() || game.status === 'won';
   el.redoBtn.disabled = !game.canRedo() || game.status === 'won';
   el.notesBtn.setAttribute('aria-pressed', String(game.notesMode));
+  el.lockBtn.setAttribute('aria-pressed', String(game.numberLock));
+  el.lockBtn.title = game.numberLock
+    ? 'Number lock on — digits pick the marked note, tap cells to stamp it (shift+n)'
+    : 'Number lock (shift+n)';
   el.hintBtn.disabled = game.hints >= HINT_LIMIT || game.status === 'won';
   el.newBtn.disabled = currentMode === 'daily';
   el.newBtn.title = currentMode === 'daily' ? "Today's puzzle is fixed — pick a difficulty for a new one" : 'New puzzle (x)';
   document.body.classList.toggle('notes-on', game.notesMode);
+  document.body.classList.toggle('lock-on', game.lockActive());
   document.body.classList.toggle('is-paused', game.status === 'paused');
   document.body.classList.toggle('is-won', game.status === 'won');
   document.body.classList.toggle('has-mistakes', game.mistakes > 0);
@@ -398,6 +414,9 @@ el.board.addEventListener('pointerdown', (event) => {
   game.select(cell);
   render();
   cells[cell].button.focus({ preventScroll: true });
+  // number lock: the press stamps the armed note, so a tap is the whole action.
+  // Dragging stays selection-only, so a stroke never paints a run of marks
+  if (game.lockActive()) input(cell, game.lockedDigit);
 });
 
 // drag repaints coalesce to one render per frame: pointermove fires far faster
@@ -440,11 +459,21 @@ function cellFromEvent(event) {
   return target ? Number(target.dataset.index) : -1;
 }
 
+function toggleLock() {
+  game.toggleNumberLock();
+  saveSoon();
+  render();
+}
+
 for (const button of el.pad.children) {
   button.addEventListener('click', (event) => {
     const digit = Number(button.dataset.digit);
     if (event.shiftKey) clearAll(digit);
-    else input(game.selected, digit);
+    // the pad's other job while locked: choose which digit the board stamps
+    else if (game.numberLock) {
+      game.chooseLockedDigit(digit);
+      render();
+    } else input(game.selected, digit);
   });
 }
 
@@ -453,6 +482,12 @@ el.redoBtn.addEventListener('click', () => step(1));
 el.eraseBtn.addEventListener('click', erase);
 el.notesBtn.addEventListener('click', () => {
   game.toggleNotesMode();
+  saveSoon();
+  render();
+  focusSelected();
+});
+el.lockBtn.addEventListener('click', () => {
+  game.toggleNumberLock();
   saveSoon();
   render();
   focusSelected();
@@ -519,6 +554,15 @@ window.addEventListener('keydown', (event) => {
     return;
   }
 
+  // locked pad digits never fill; the keyboard keeps its board meaning, so a
+  // digit arms that number and stamps it into the selected cell in one keystroke
+  if (typed && game.numberLock && !event.shiftKey) {
+    event.preventDefault();
+    game.chooseLockedDigit(Number(typed));
+    input(game.selected, Number(typed));
+    return;
+  }
+
   if (typed) {
     event.preventDefault();
     if (event.shiftKey) clearAll(Number(typed));
@@ -534,9 +578,13 @@ window.addEventListener('keydown', (event) => {
 
   if (key === 'n' || key === 'N') {
     event.preventDefault();
-    game.toggleNotesMode();
-    saveSoon();
-    render();
+    // shift+n is the number lock; plain n stays the notes toggle
+    if (event.shiftKey) toggleLock();
+    else {
+      game.toggleNotesMode();
+      saveSoon();
+      render();
+    }
     return;
   }
 
