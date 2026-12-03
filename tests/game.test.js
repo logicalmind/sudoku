@@ -153,6 +153,24 @@ test('undo/redo restores board and notes, and clears redo on a new move', () => 
   assert.equal(game.redo(), false);
 });
 
+test('undo and redo are frozen behind the pause veil', () => {
+  const { game } = newGame();
+  const open = [...Array(CELLS).keys()].find((i) => !game.isGiven(i));
+  game.input(open, game.solution[open]);
+  const board = String.fromCharCode(...game.grid);
+
+  game.pause();
+  assert.equal(game.undo(), false, 'no undoing while the board is hidden');
+  assert.equal(String.fromCharCode(...game.grid), board, 'the board is untouched');
+
+  game.start();
+  assert.equal(game.undo(), true, 'history works again once resumed');
+  const undone = String.fromCharCode(...game.grid);
+  game.pause();
+  assert.equal(game.redo(), false, 'no redoing behind the veil either');
+  assert.equal(String.fromCharCode(...game.grid), undone, 'the redo left the board alone');
+});
+
 test('clearDigit wipes player values but keeps clues', () => {
   const { game } = newGame();
   const digit = 3;

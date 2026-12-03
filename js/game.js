@@ -157,14 +157,14 @@ export class Game {
   }
 
   undo() {
-    if (!this.canUndo() || this.status === 'won') return false;
+    if (!this.canUndo() || this.status !== 'playing') return false;
     this.redoStack.push(this.snapshot());
     this.restore(this.undoStack.pop());
     return true;
   }
 
   redo() {
-    if (!this.canRedo() || this.status === 'won') return false;
+    if (!this.canRedo() || this.status !== 'playing') return false;
     this.undoStack.push(this.snapshot());
     this.restore(this.redoStack.pop());
     return true;
