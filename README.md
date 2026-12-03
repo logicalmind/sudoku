@@ -3,6 +3,9 @@
 A Sudoku game with a hand-built web interface: vanilla HTML/CSS/JS, no build step,
 no dependencies.
 
+**Play it: <https://logicalmind.github.io/sudoku/>** — GitHub Pages serves the
+repository root directly, so the deployed page is exactly what is in `main`.
+
 ```sh
 npm run serve      # then open http://localhost:8173/
 npm test           # 43 unit tests for the rules engine, game state, storage, puzzle bank
