@@ -510,6 +510,9 @@ window.addEventListener('keydown', (event) => {
   }
 
   if (key === 'p' || key === 'P' || key === ' ') {
+    // Space on a focused control belongs to that control (Notes, Hint, ...):
+    // preventing it here would cancel the button's native activation
+    if (key === ' ' && event.target instanceof HTMLElement && event.target.closest('button:not(.cell)')) return;
     event.preventDefault();
     togglePause();
     return;
