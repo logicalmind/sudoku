@@ -4,13 +4,15 @@ import assert from 'node:assert/strict';
 import { createStore } from '../js/store.js';
 import { dailySpec } from '../js/daily.js';
 
-/** Minimal localStorage double; `poison` makes every access throw. */
+/** Minimal localStorage double, index enumeration included. */
 function fakeStorage(initial = {}) {
   const data = new Map(Object.entries(initial));
   return {
     getItem: (k) => (data.has(k) ? data.get(k) : null),
     setItem: (k, v) => data.set(k, String(v)),
     removeItem: (k) => data.delete(k),
+    get length() { return data.size; },
+    key: (i) => [...data.keys()][i] ?? null,
     dump: () => Object.fromEntries(data),
   };
 }
@@ -99,6 +101,24 @@ test('the old single-slot save is picked up once and migrated', () => {
   assert.equal(storage.dump()['sudoku.v1.save'], undefined, 'the legacy slot is dropped');
   store.saveGame({ key: 'easy:2', grid: 'fresh' });
   assert.equal(store.loadSave('easy:2').grid, 'fresh', 'later writes use the per-puzzle slot');
+});
+
+test('old daily save slots are pruned, everything else survives', () => {
+  const storage = fakeStorage({
+    'sudoku.v1.save.daily:2026-11-01': JSON.stringify({ key: 'daily:2026-11-01' }),
+    'sudoku.v1.save.daily:2026-11-29': JSON.stringify({ key: 'daily:2026-11-29' }),
+    'sudoku.v1.save.daily:2026-12-02': JSON.stringify({ key: 'daily:2026-12-02' }),
+    'sudoku.v1.save.daily:not-a-date': 'junk',
+    'sudoku.v1.save.hard:4': JSON.stringify({ key: 'hard:4' }),
+  });
+  const store = createStore(storage);
+  store.pruneOldDailySaves(7, new Date(2026, 11, 2));
+  const left = Object.keys(storage.dump());
+  assert.ok(!left.includes('sudoku.v1.save.daily:2026-11-01'), 'a month-old daily is dropped');
+  assert.ok(left.includes('sudoku.v1.save.daily:2026-11-29'), 'a daily inside the window stays');
+  assert.ok(left.includes('sudoku.v1.save.daily:2026-12-02'), "today's daily stays");
+  assert.ok(left.includes('sudoku.v1.save.daily:not-a-date'), 'unparsable keys are left alone');
+  assert.ok(left.includes('sudoku.v1.save.hard:4'), 'tier saves are not dailies');
 });
 
 test('recordBest keeps the fastest time and reports the record', () => {

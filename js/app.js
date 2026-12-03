@@ -266,6 +266,9 @@ function loadGame(mode, { resume = true } = {}) {
 function startNew(mode) {
   currentMode = mode;
   if (mode !== 'daily') {
+    // the game on screen is finished with: the cursor moves on and its save
+    // slot becomes unreachable, so free it now instead of leaking the key
+    store.clearSave(specFor(mode).key);
     store.setPuzzleIndex(mode, (store.getPuzzleIndex(mode) + 1) % PUZZLES[mode].length);
     lastNonDaily = mode;
   }
@@ -634,6 +637,7 @@ window.addEventListener('beforeunload', () => {
 // boot
 // ---------------------------------------------------------------------------
 
+store.pruneOldDailySaves();
 buildBoard();
 loadGame(currentMode);
 if (game.selected < 0) game.select(0);

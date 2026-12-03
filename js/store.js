@@ -106,6 +106,28 @@ export function createStore(source) {
     clearSave(key) {
       backend.remove(`${KEYS.save}.${key}`);
     },
+    /**
+     * Drops daily save slots older than `keepDays`. A fresh daily:YYYY-MM-DD
+     * slot appears every day and nothing else ever removes it, so without this
+     * the bank grows ~365 keys a year until the quota fills and saves stop
+     * persisting. Date strings compare lexically; anything unparsable stays.
+     */
+    pruneOldDailySaves(keepDays = 7, now = new Date()) {
+      const cutoff = new Date(now.getTime());
+      cutoff.setDate(cutoff.getDate() - keepDays);
+      const stamp = (d) =>
+        `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const prefix = `${KEYS.save}.daily:`;
+      const stale = [];
+      for (let i = 0; i < (Number(source.length) || 0); i++) {
+        const key = typeof source.key === 'function' ? source.key(i) : null;
+        if (!key || !key.startsWith(prefix)) continue;
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(key.slice(prefix.length))) continue;
+        if (key.slice(prefix.length) < stamp(cutoff)) stale.push(key);
+      }
+      // remove after the scan: deleting mid-scan shifts source indices and skips keys
+      for (const key of stale) backend.remove(key);
+    },
 
     // best times per difficulty ('daily' included)
     getAllBest() {
