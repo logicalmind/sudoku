@@ -441,19 +441,20 @@ test('fromJSON survives garbage and rejects a mismatched board length', () => {
 
 const openCells = (game) => [...Array(CELLS).keys()].filter((i) => !game.isGiven(i));
 
-/** A game with the lock live on `digit`. */
-function lockedGame(digit) {
+/** A game with the lock armed on `digit`; `notes` picks stamping or filling. */
+function lockedGame(digit, { notes = true } = {}) {
   const { game, clock } = newGame();
+  game.notesMode = notes;
   game.toggleNumberLock();
   game.chooseLockedDigit(digit);
   return { game, clock };
 }
 
-test('arming the number lock implies notes mode and waits for a digit', () => {
+test('arming the number lock leaves notes mode alone and waits for a digit', () => {
   const { game } = newGame();
   assert.equal(game.lockActive(), false);
   assert.equal(game.toggleNumberLock(), true);
-  assert.equal(game.notesMode, true, 'a locked pad can only stamp notes');
+  assert.equal(game.notesMode, false, 'the lock stands on its own: notes off means it fills');
   assert.equal(game.lockActive(), false, 'armed but no digit chosen yet');
   assert.equal(game.chooseLockedDigit(4), true);
   assert.equal(game.lockActive(), true);
@@ -477,12 +478,12 @@ test('with the lock live, board input stamps the locked digit whatever was asked
   assert.equal(game.notesAt(b), (1 << 3) | (1 << 7), 'switching digits leaves the earlier mark');
 });
 
-test('locked stamps respect the board: givens, filled cells and a paused game', () => {
+test('a locked stamp respects the board: givens, filled cells and a paused game', () => {
   const { game } = lockedGame(6);
   const given = [...Array(CELLS).keys()].find((i) => game.isGiven(i));
   assert.deepEqual(game.input(given, 6), { changed: false });
   const [a, b] = openCells(game);
-  game.notesMode = false; // fill it for real, then re-arm the stamping pair
+  game.notesMode = false; // fill it for real, then set notes back on
   game.input(a, game.solution[a]);
   game.notesMode = true;
   assert.deepEqual(game.input(a, 6), { changed: false }, 'no notes in a filled cell');
@@ -501,42 +502,94 @@ test('undo rolls back a locked stamp without touching the lock', () => {
   assert.equal(game.lockedDigit, 2, 'the armed digit survives undo');
 });
 
-test('turning notes off releases the lock; the digit stays remembered', () => {
+test('with notes off, the lock fills cells with the locked digit', () => {
+  const probe = newGame().game;
+  const right = openCells(probe).find((i) => probe.solution[i] === 5);
+  const wrong = openCells(probe).find((i) => probe.solution[i] !== 5);
+  const { game } = lockedGame(5, { notes: false });
+  assert.deepEqual(game.input(right, 9), { changed: true, mistake: false }, 'the pressed digit is ignored');
+  assert.equal(game.valueAt(right), 5);
+  assert.deepEqual(game.input(wrong, 9), { changed: true, mistake: true }, 'a locked fill is judged like any fill');
+  assert.equal(game.valueAt(wrong), 5);
+  assert.equal(game.mistakes, 1);
+});
+
+test('a locked fill replaces a different value, and a repeat tap is a no-op', () => {
+  const { game } = lockedGame(4, { notes: false });
+  const [a] = openCells(game);
+  game.input(a, 4);
+  assert.equal(game.valueAt(a), 4);
+  assert.deepEqual(game.input(a, 7), { changed: false }, 're-tapping the same value never destroys it');
+  const [b] = openCells(game).filter((i) => i !== a);
+  game.chooseLockedDigit(8);
+  game.input(b, 1); // the pad's 1 is ignored: 8 is what lands
+  assert.equal(game.valueAt(b), 8);
+  game.chooseLockedDigit(4);
+  game.input(b, 1);
+  assert.equal(game.valueAt(b), 4, 'another locked digit overwrites the value');
+});
+
+test('a locked fill clears the cell and prunes the digit from its peers', () => {
+  const { game } = lockedGame(6, { notes: false });
+  const [a] = openCells(game);
+  game.notesMode = true;
+  game.input(a, 6);
+  game.notes[a] = (1 << 6) | (1 << 2);
+  for (const peer of PEERS[a]) if (!game.isGiven(peer) && peer !== a) game.notes[peer] = (1 << 6) | (1 << 3);
+  game.notesMode = false;
+  game.input(a, 6);
+  assert.equal(game.valueAt(a), 6);
+  assert.equal(game.notesAt(a), 0, 'a filled cell holds no notes at all');
+  for (const peer of PEERS[a]) {
+    if (game.isGiven(peer) || peer === a) continue;
+    assert.equal(game.notesAt(peer), 1 << 3, `peer ${peer} lost only the filled digit`);
+  }
+});
+
+test('notes mode and the lock are independent: n flips one, shift+n the other', () => {
+  const probe = newGame().game;
+  const nine = openCells(probe).find((i) => probe.solution[i] === 9);
   const { game } = lockedGame(9);
-  assert.equal(game.toggleNotesMode(), false);
-  assert.equal(game.numberLock, false);
-  assert.equal(game.lockActive(), false);
+  assert.equal(game.toggleNotesMode(), false, 'notes off, the lock holds and starts filling');
+  assert.equal(game.numberLock, true);
+  assert.equal(game.lockActive(), true);
   assert.equal(game.lockedDigit, 9);
+  assert.deepEqual(game.input(nine, 9), { changed: true, mistake: false });
+  assert.equal(game.valueAt(nine), 9, 'the same tap now fills');
+  assert.equal(game.toggleNotesMode(), true, 'notes back on, still locked, back to stamping');
+  const [b] = openCells(game).filter((i) => i !== nine);
+  game.input(b, 9);
+  assert.equal(game.notesAt(b), 1 << 9);
+  assert.equal(game.valueAt(b), EMPTY);
+  assert.equal(game.toggleNumberLock(), false, 'releasing the lock leaves notes mode alone');
+  assert.equal(game.notesMode, true);
+});
+
+test('a lock with no digit chosen never hijacks input', () => {
+  const { game } = newGame();
+  game.numberLock = true;
+  game.lockedDigit = 0; // storage could hand back either pairing
   const [a] = openCells(game);
   assert.deepEqual(game.input(a, game.solution[a]), { changed: true, mistake: false });
-  assert.equal(game.valueAt(a), game.solution[a], 'the pad fills again once released');
-});
-
-test('a lock with notes off stamps nothing and keeps filling', () => {
-  const { game } = newGame();
-  game.numberLock = true; // storage could hand back either pairing
-  game.lockedDigit = 5;
-  const [a] = openCells(game);
-  game.input(a, game.solution[a]);
-  assert.equal(game.notesAt(a), 0);
   assert.equal(game.valueAt(a), game.solution[a]);
+  assert.equal(game.notesAt(a), 0);
 });
 
-test('the number lock survives a save round-trip, and a lock without notes does not', () => {
-  const { game, clock: c } = lockedGame(4);
-  const [a] = openCells(game);
-  game.input(a, 1);
-  game.pause();
-  const restored = Game.fromJSON(JSON.parse(JSON.stringify(game.toJSON())), { puzzle: PUZZLE, solution: SOLUTION, now: c.now });
-  assert.equal(restored.numberLock, true);
-  assert.equal(restored.lockedDigit, 4);
-  assert.equal(restored.notesMode, true);
-  assert.equal(restored.lockActive(), true);
-  assert.deepEqual(Array.from(restored.notes), Array.from(game.notes));
+test('the number lock survives a save round-trip with or without notes', () => {
+  for (const notes of [true, false]) {
+    const { game, clock: c } = lockedGame(4, { notes });
+    const [a] = openCells(game);
+    game.input(a, 1);
+    game.pause();
+    const restored = Game.fromJSON(JSON.parse(JSON.stringify(game.toJSON())), { puzzle: PUZZLE, solution: SOLUTION, now: c.now });
+    assert.equal(restored.numberLock, true);
+    assert.equal(restored.lockedDigit, 4);
+    assert.equal(restored.notesMode, notes);
+    assert.equal(restored.lockActive(), true);
+    assert.deepEqual(Array.from(restored.notes), Array.from(game.notes));
+  }
 
-  const orphan = Game.fromJSON({ v: 1, numberLock: true, lockedDigit: 8 }, { puzzle: PUZZLE, solution: SOLUTION });
-  assert.equal(orphan.numberLock, false, 'a locked pad could not fill anything');
-  const junk = Game.fromJSON({ v: 1, notesMode: true, numberLock: true, lockedDigit: 42 }, { puzzle: PUZZLE, solution: SOLUTION });
+  const junk = Game.fromJSON({ v: 1, numberLock: true, lockedDigit: 42 }, { puzzle: PUZZLE, solution: SOLUTION });
   assert.equal(junk.lockedDigit, 0, 'a digit outside 1-9 is dropped');
   assert.equal(junk.lockActive(), false);
 });

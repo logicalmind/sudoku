@@ -159,14 +159,15 @@ function render() {
     button.title = `Fill ${d} · Shift+click clears every ${d} you placed`;
   }
 
-  // while the lock is on the pad is a note picker, not a filler: the armed
-  // digit carries the pressed state so the choice is legible at a glance
+  // while the lock is on the pad is a picker, not a filler: the armed digit
+  // carries the pressed state so the choice is legible at a glance
   const locked = game.numberLock ? game.lockedDigit : 0;
   for (const button of el.pad.children) {
     const d = Number(button.dataset.digit);
     button.classList.toggle('is-locked', d === locked);
     button.setAttribute('aria-pressed', String(d === locked));
-    if (locked) button.title = game.lockActive() ? `Lock ${d}'s notes to the board` : `Notes off — fill ${d}`;
+    // a locked pad picks whatever it shows, chosen or not
+    if (game.numberLock) button.title = game.notesMode ? `Stamp ${d}'s note on tapped cells` : `Fill ${d} on tapped cells`;
   }
 
   el.clock.textContent = formatTime(game.elapsedMs());
@@ -178,7 +179,9 @@ function render() {
   el.notesBtn.setAttribute('aria-pressed', String(game.notesMode));
   el.lockBtn.setAttribute('aria-pressed', String(game.numberLock));
   el.lockBtn.title = game.numberLock
-    ? 'Number lock on — digits pick the marked note, tap cells to stamp it (shift+n)'
+    ? game.notesMode
+      ? 'Number lock on — digits pick a note, tap cells to stamp it (shift+n)'
+      : 'Number lock on — digits pick a number, tap cells to fill it (shift+n)'
     : 'Number lock (shift+n)';
   el.hintBtn.disabled = game.hints >= HINT_LIMIT || game.status === 'won';
   el.newBtn.disabled = currentMode === 'daily';

@@ -42,11 +42,11 @@ human-technique rater could not finish it without a guess.
 | Keys | |
 | --- | --- |
 | `←↑→↓` / `j` `k` `l` | Move selection (drag across the board with a pointer) |
-| `1`–`9` | Fill the selected cell — or arm the locked digit while the lock is on |
+| `1`–`9` | Fill the selected cell — or re-arm the locked digit while the lock is on |
 | `shift` + `1`–`9` | Clear every copy of that digit you placed |
 | `backspace` `0` `delete` | Erase the value, then the notes |
 | `n` | Pencil-note mode — digits toggle their corner mark |
-| `shift` + `N` | Number lock — every cell you tap gets that digit's note |
+| `shift` + `N` | Number lock — every cell you tap takes that digit (fill, or note in notes mode) |
 | `u` / `r` | Undo / redo |
 | `h` | Hint (3 per game) |
 | `p` / `space` | Pause (also pauses when the tab is hidden) |
@@ -65,11 +65,12 @@ runs while the tab is closed.
 - **In notes mode a digit toggles its own mark**: tap `7` to write the candidate,
   tap `7` again to remove it, leaving the other marks in that cell alone. Notes never
   live in a filled cell, and placing a digit prunes it from every peer's notes.
-- **Number lock** (`shift`+`N`, or the Lock tool) turns the board into a note stamp:
-  arm a digit on the pad, then tap cells to toggle that one candidate in each. Switching
-  the armed digit is another pad tap, so marking every `3` in the grid is one arm plus
-  a run of taps. Filling resumes when the lock is off — a locked pad never fills.
-  Turning notes mode off releases the lock.
+- **Number lock** (`shift`+`N`, or the Lock tool) makes the board answer to one digit:
+  arm it on the pad, then tap cells. With notes off each tap **fills** that digit (re-tapping
+  a cell that holds it changes nothing); with notes on each tap toggles that one candidate.
+  Switching the armed digit is another pad tap, and a locked pad never fills the cell you
+  pressed — only the cells you tap. Notes mode and the lock are independent toggles, so `n`
+  switches a locked board between filling and marking.
 - **Pausing freezes the board**: input, erase, hints and undo/redo are all
   rejected behind the veil.
 - `tests/puzzles.test.js` proves every shipped puzzle has exactly one solution,

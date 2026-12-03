@@ -189,23 +189,22 @@ export class Game {
   }
 
   /**
-   * True when board input stamps a pencil mark instead of a value: the lock is
-   * only ever live alongside notes mode, and it needs a digit to stamp.
+   * True when board input answers to the locked digit instead of the digit
+   * pressed: notes mode decides whether that means a pencil mark or a fill.
    */
   lockActive() {
-    return this.numberLock && this.notesMode && this.lockedDigit >= 1 && this.lockedDigit <= 9;
+    return this.numberLock && this.lockedDigit >= 1 && this.lockedDigit <= 9;
   }
 
-  /** The pad's lock tool. Arming it implies notes mode, which is all it can do. */
+  /** The pad's lock tool. Independent of notes mode: it can stamp or fill. */
   toggleNumberLock() {
     this.numberLock = !this.numberLock;
-    if (this.numberLock) this.notesMode = true;
     return this.numberLock;
   }
 
   /**
-   * Picks the digit the board stamps. While the lock is live a pad digit means
-   * "this one", never "fill the cell", so filling moves out of `input`.
+   * Picks the digit the board works with. While the lock is live a pad digit
+   * means "this one", never "fill the cell", so filling moves out of `input`.
    */
   chooseLockedDigit(digit) {
     if (!Number.isInteger(digit) || digit < 1 || digit > 9) return false;
@@ -280,10 +279,9 @@ export class Game {
     return { changed };
   }
 
-  /** Notes off releases the number lock: a locked pad could not fill anything. */
+  /** Notes mode and the number lock are independent: neither releases the other. */
   toggleNotesMode() {
     this.notesMode = !this.notesMode;
-    if (!this.notesMode) this.numberLock = false;
     return this.notesMode;
   }
 
@@ -360,8 +358,8 @@ export class Game {
     game.accumulated = nonNegative(data.accumulated);
     game.selected = Number.isInteger(data.selected) && data.selected >= 0 && data.selected < CELLS ? data.selected : -1;
     game.notesMode = Boolean(data.notesMode);
-    // a locked pad cannot fill, so a save may only carry the lock with notes on
-    game.numberLock = Boolean(data.numberLock) && game.notesMode;
+    // the lock needs a digit in 1-9 to do anything; 0 means armed but unchosen
+    game.numberLock = Boolean(data.numberLock);
     game.lockedDigit = Number.isInteger(data.lockedDigit) && data.lockedDigit >= 1 && data.lockedDigit <= 9 ? data.lockedDigit : 0;
     // A save must belong to the puzzle it resumes against: if the grid
     // contradicts the current clues (regenerated bank, hand-edited storage)
