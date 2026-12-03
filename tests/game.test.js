@@ -197,6 +197,14 @@ test('clearDigit wipes player values but keeps clues', () => {
   for (const i of open) assert.equal(game.valueAt(i), digit, 'clearDigit is one undo step');
 });
 
+test('clearDigit rejects anything but a real digit', () => {
+  const { game } = newGame();
+  for (const junk of [0, -3, 10, 2.5, '3', undefined]) {
+    assert.equal(game.clearDigit(junk).changed, false, `${String(junk)} is not a digit`);
+  }
+  assert.equal(game.undoStack.length, 0, 'rejected calls push no undo snapshots');
+});
+
 test('the clock accumulates only while playing', () => {
   const { game, clock: c } = newGame();
   game.pause();

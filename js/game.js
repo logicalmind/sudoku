@@ -234,6 +234,10 @@ export class Game {
   /** Removes every instance of `digit` from the board — the pad's long-press. */
   clearDigit(digit) {
     if (this.status !== 'playing') return { changed: false };
+    // like input: only real digits. Without this, digit 0 silently matched
+    // every empty cell and pushed a do-nothing undo snapshot per call
+    if (!Number.isInteger(digit) || digit < 1 || digit > 9) return { changed: false };
+    this.start();
     let changed = false;
     for (let i = 0; i < CELLS; i++) {
       if (this.grid[i] === digit && !this.isGiven(i)) {
