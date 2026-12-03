@@ -34,7 +34,7 @@ test('every shipped puzzle is uniquely solvable, and its solution is the solutio
       assert.equal(isSolved(answer), true, `${tier}: ${solution} is not a legal full grid`);
       for (let i = 0; i < CELLS; i++) {
         if (grid[i] !== 0) assert.equal(answer[i], grid[i], `${tier}: solution contradicts a clue`);
-        else assert.notEqual(grid[i], answer[i], `${tier}: puzzle has a stray digit`);
+        else assert.notEqual(answer[i], 0, `${tier}: solution leaves an empty cell empty`);
       }
       assert.equal(formatGrid(grid), puzzle, `${tier}: puzzle text is not canonical`);
     }
