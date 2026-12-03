@@ -2,7 +2,7 @@
 // bank so it needs no solver at runtime. Everyone on the same date gets the same
 // grid; the tier rotates through the bank so dailies do not all feel alike.
 
-import { PUZZLES } from './puzzles.js';
+import { PUZZLES, DIFFICULTIES } from './puzzles.js';
 
 /** Local calendar date as YYYY-MM-DD. Local, not UTC: "today" means the player's day. */
 function dateKey(now = new Date()) {
@@ -13,7 +13,7 @@ function dateKey(now = new Date()) {
 }
 
 function tierForDate(key) {
-  return TIERS[hash(key) % TIERS.length];
+  return DIFFICULTIES[hash(key) % DIFFICULTIES.length];
 }
 
 function labelForDate(key) {
@@ -21,8 +21,6 @@ function labelForDate(key) {
   const date = new Date(y, m - 1, d);
   return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
-
-const TIERS = ['easy', 'medium', 'hard', 'expert'];
 
 /** FNV-1a over the date string — stable across sessions and machines. */
 function hash(text) {
