@@ -41,7 +41,7 @@ human-technique rater could not finish it without a guess.
 
 | Keys | |
 | --- | --- |
-| `←↑→↓` / `hjkl` | Move selection (drag across the board with a pointer) |
+| `←↑→↓` / `j` `k` `l` | Move selection (drag across the board with a pointer) |
 | `1`–`9` | Fill the selected cell |
 | `shift` + `1`–`9` | Clear every copy of that digit you placed |
 | `backspace` `0` `delete` | Erase the value, then the notes |
