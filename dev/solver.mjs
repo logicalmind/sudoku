@@ -202,7 +202,10 @@ export function ratePuzzle(input) {
         const locked = new Set(cells);
         for (const cell of unit) {
           if (locked.has(cell)) continue;
-          if (erase(cell, mask)) progress = true;
+          if (erase(cell, mask)) {
+            hardest = Math.max(hardest, 3);
+            progress = true;
+          }
         }
       }
       if (progress) break;
@@ -225,13 +228,19 @@ export function ratePuzzle(input) {
           const r = (homes[0] / SIZE) | 0;
           for (let c = 0; c < SIZE; c++) {
             const cell = r * SIZE + c;
-            if (!inBox.has(cell)) progress = erase(cell, bit) || progress;
+            if (!inBox.has(cell) && erase(cell, bit)) {
+              hardest = Math.max(hardest, 4);
+              progress = true;
+            }
           }
         } else if (cols.size === 1) {
           const c = homes[0] % SIZE;
           for (let r = 0; r < SIZE; r++) {
             const cell = r * SIZE + c;
-            if (!inBox.has(cell)) progress = erase(cell, bit) || progress;
+            if (!inBox.has(cell) && erase(cell, bit)) {
+              hardest = Math.max(hardest, 4);
+              progress = true;
+            }
           }
         }
       }
@@ -255,7 +264,10 @@ export function ratePuzzle(input) {
         if (boxes.size !== 1) continue;
         for (const cell of UNITS[18 + [...boxes][0]]) {
           if (inLine.has(cell)) continue;
-          if (cands[cell] & bit) progress = erase(cell, bit) || progress;
+          if (cands[cell] & bit && erase(cell, bit)) {
+            hardest = Math.max(hardest, 4);
+            progress = true;
+          }
         }
       }
       if (progress) break;

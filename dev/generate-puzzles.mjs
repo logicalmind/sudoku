@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 import { formatGrid, parsePuzzle } from '../js/engine.js';
-import { generate, ratePuzzle, countSolutions, clueCount } from './solver.mjs';
+import { generate, countSolutions, clueCount } from './solver.mjs';
+import { TIERS } from './tiers.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const OUT = join(here, '..', 'js', 'puzzles.js');
@@ -16,15 +17,8 @@ const OUT = join(here, '..', 'js', 'puzzles.js');
 const COUNT = Number(process.env.COUNT ?? 12);
 const BASE_SEED = Number(process.env.SEED ?? 20261202);
 
-// Tier gates. Clue count is the coarse dial; `ratings` is the fine one — a
-// rating of null means the human-technique arsenal could not finish the puzzle
-// without a guess, which is what earns 'expert'.
-const TIERS = [
-  { difficulty: 'easy', clues: [32, 36], ratings: ['naked-single'], target: 34, symmetric: true },
-  { difficulty: 'medium', clues: [28, 31], ratings: ['hidden-single'], target: 30, symmetric: true },
-  { difficulty: 'hard', clues: [24, 27], ratings: ['hidden-single', 'naked-pair'], target: 26, symmetric: true },
-  { difficulty: 'expert', clues: [22, 24], ratings: [null], target: 23, symmetric: false },
-];
+// Tier gates live in dev/tiers.mjs, shared with tests/puzzles.test.js: clue
+// count is the coarse dial, `ratings` the fine one.
 
 const bank = {};
 for (const tier of TIERS) {

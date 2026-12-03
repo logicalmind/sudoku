@@ -3,11 +3,13 @@ import assert from 'node:assert/strict';
 
 import { CELLS, formatGrid, isSolved, parsePuzzle } from '../js/engine.js';
 import { PUZZLES, DIFFICULTIES } from '../js/puzzles.js';
-import { countSolutions } from '../dev/solver.mjs';
+import { countSolutions, ratePuzzle } from '../dev/solver.mjs';
+import { TIERS as TIER_SPECS } from '../dev/tiers.mjs';
 
-const TIERS = ['easy', 'medium', 'hard', 'expert'];
-// clue bands the generator guarantees per tier
-const BANDS = { easy: [32, 36], medium: [28, 31], hard: [24, 27], expert: [22, 24] };
+const TIERS = TIER_SPECS.map((t) => t.difficulty);
+// clue bands and technique gates the generator guarantees per tier
+const BANDS = Object.fromEntries(TIER_SPECS.map((t) => [t.difficulty, t.clues]));
+const GATES = Object.fromEntries(TIER_SPECS.map((t) => [t.difficulty, t.ratings]));
 
 test('the bank covers every difficulty with distinct puzzles', () => {
   assert.deepEqual(DIFFICULTIES, TIERS);
@@ -52,6 +54,19 @@ test('difficulty tiers really get harder', () => {
     for (const [puzzle] of PUZZLES[tier]) {
       const n = puzzle.replace(/\./g, '').length;
       assert.ok(n >= lo && n <= hi, `${tier} puzzle has ${n} clues, expected ${lo}-${hi}`);
+    }
+  }
+});
+
+test('every puzzle rates to the technique gate its tier declares', () => {
+  for (const tier of TIERS) {
+    const gate = GATES[tier];
+    for (const [puzzle] of PUZZLES[tier]) {
+      const rating = ratePuzzle(parsePuzzle(puzzle));
+      assert.ok(
+        gate.includes(rating),
+        `${tier}: puzzle rates as ${JSON.stringify(rating)}, gate is [${gate.map(JSON.stringify)}]`,
+      );
     }
   }
 });
