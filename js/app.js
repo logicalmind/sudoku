@@ -49,6 +49,7 @@ const storedMode = store.getDifficulty();
 const startMode = KNOWN_MODES.includes(storedMode) ? storedMode : 'easy';
 
 let game = null;
+let currentSpec = null; // the spec the on-screen game was built from
 let cells = []; // { button, digitEl, notesEl }
 let currentMode = startMode; // 'easy' | ... | 'daily'
 let lastNonDaily = startMode === 'daily' ? 'easy' : startMode;
@@ -254,6 +255,7 @@ function specFor(mode) {
 
 function loadGame(mode, { resume = true } = {}) {
   const spec = specFor(mode);
+  currentSpec = spec;
   if (resume) {
     const saved = store.loadSave(spec.key);
     if (saved) {
@@ -280,6 +282,7 @@ function startNew(mode) {
   }
   store.setDifficulty(mode);
   const spec = specFor(mode);
+  currentSpec = spec;
   store.clearSave(spec.key);
   game = new Game(spec);
   game.start();
@@ -676,6 +679,21 @@ const flush = () => {
 };
 window.addEventListener('beforeunload', flush);
 window.addEventListener('pagehide', flush);
+
+// A second tab on the same puzzle used to clobber this one silently: its
+// autosave overwrote this board's slot and nobody noticed. Adopt the write
+// instead - storage events fire only in the *other* tabs, so this cannot loop.
+window.addEventListener('storage', (event) => {
+  if (!game || event.key !== store.saveSlotKey(game.key)) return;
+  const saved = store.loadSave(game.key);
+  const restored = saved && currentSpec && Game.fromJSON(saved, currentSpec);
+  if (!restored) return;
+  clearTimeout(saveTimer); // our queued save is stale next to the other tab's
+  game = restored;
+  if (game.selected < 0) game.select(0);
+  render();
+  if (game.status === 'won') showWin(false);
+});
 
 // ---------------------------------------------------------------------------
 // boot

@@ -116,6 +116,10 @@ export function createStore(source) {
     clearSave(key) {
       backend.remove(`${KEYS.save}.${key}`);
     },
+    /** The exact storage slot a save key lives in (for cross-tab listeners). */
+    saveSlotKey(key) {
+      return `${KEYS.save}.${key}`;
+    },
     /**
      * Drops daily save slots older than `keepDays`. A fresh daily:YYYY-MM-DD
      * slot appears every day and nothing else ever removes it, so without this
