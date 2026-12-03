@@ -85,7 +85,6 @@ function buildBoard() {
     button.type = 'button';
     button.className = 'cell';
     button.dataset.index = String(i);
-    button.setAttribute('role', 'gridcell');
     button.tabIndex = i === 0 ? 0 : -1;
 
     const digit = document.createElement('span');
@@ -145,6 +144,8 @@ function render() {
 
     const parts = [`row ${rowOf(i) + 1}`, `column ${colOf(i) + 1}`];
     button.setAttribute('aria-label', `${parts.join(', ')}, ${describeCell(i, given, value)}`);
+    if (bad) button.setAttribute('aria-invalid', 'true');
+    else button.removeAttribute('aria-invalid');
     button.tabIndex = i === roving ? 0 : -1;
   }
 

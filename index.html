@@ -31,7 +31,10 @@
 
 <main class="stage">
   <section class="board-wrap">
-    <div class="board" id="board" role="grid" aria-label="Sudoku board"></div>
+    <!-- deliberately not role=grid: the cells are buttons with full-state
+         labels ("row 3, column 5, clue 7"); grid would demand row children and
+         gridcells an SR could navigate, which the flat markup never provided -->
+    <div class="board" id="board" role="group" aria-label="Sudoku board"></div>
     <div class="board-veil" id="veil" hidden>
       <p class="veil-title" id="veilTitle">Paused</p>
       <button class="btn btn-primary" id="veilBtn">Resume</button>
@@ -48,7 +51,7 @@
       <span class="stat">Best <b id="bestTime">—</b></span>
     </div>
 
-    <div class="pad" id="pad" aria-label="Digits">
+    <div class="pad" id="pad" role="group" aria-label="Digits">
       <button class="pad-digit" data-digit="1">1</button>
       <button class="pad-digit" data-digit="2">2</button>
       <button class="pad-digit" data-digit="3">3</button>
