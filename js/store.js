@@ -44,12 +44,22 @@ export function createStore(source) {
     },
   };
 
+  const readJSONCache = new Map();
   const readJSON = (key) => {
     const raw = backend.get(key);
-    if (raw === null) return null;
+    if (raw === null) {
+      readJSONCache.delete(key);
+      return null;
+    }
+    // render() reads the best-times blob twice a frame; only re-parse on change
+    const cached = readJSONCache.get(key);
+    if (cached && cached.raw === raw) return cached.value;
     try {
-      return JSON.parse(raw);
+      const value = JSON.parse(raw);
+      readJSONCache.set(key, { raw, value });
+      return value;
     } catch {
+      readJSONCache.delete(key);
       backend.remove(key);
       return null;
     }

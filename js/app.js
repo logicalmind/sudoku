@@ -397,12 +397,24 @@ el.board.addEventListener('pointerdown', (event) => {
   cells[cell].button.focus({ preventScroll: true });
 });
 
+// drag repaints coalesce to one render per frame: pointermove fires far faster
+// than the display refreshes, and render() syncs all 81 cells
+let dragRenderQueued = false;
+function dragRender() {
+  if (dragRenderQueued) return;
+  dragRenderQueued = true;
+  requestAnimationFrame(() => {
+    dragRenderQueued = false;
+    render();
+  });
+}
+
 const dragSelect = (event) => {
   if (!pointerDown) return;
   const cell = cellFromEvent(event);
   if (cell < 0 || cell === game.selected) return;
   game.select(cell);
-  render();
+  dragRender();
 };
 el.board.addEventListener('pointerover', dragSelect);
 // belt and braces: if a browser keeps the capture, pointermove still fires and
