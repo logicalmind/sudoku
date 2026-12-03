@@ -6,6 +6,7 @@ import {
   EMPTY,
   findConflicts,
   formatGrid,
+  givenMask,
   isSolved,
   parsePuzzle,
   pruneNotes,
@@ -27,8 +28,7 @@ export class Game {
   constructor({ puzzle, solution, key = '', difficulty = '', label = '', now = () => Date.now() }) {
     this.puzzle = parsePuzzle(puzzle);
     this.solution = parsePuzzle(solution);
-    this.given = new Uint8Array(CELLS);
-    for (let i = 0; i < CELLS; i++) this.given[i] = this.puzzle[i] === EMPTY ? 0 : 1;
+    this.given = givenMask(this.puzzle);
     this.key = key;
     this.difficulty = difficulty;
     this.label = label;
