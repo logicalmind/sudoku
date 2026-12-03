@@ -121,6 +121,27 @@ export function createStore(source) {
       return `${KEYS.save}.${key}`;
     },
     /**
+     * Adopts a save another tab wrote to this puzzle's slot. `raw` is the
+     * storage event's value - the winning write itself - because reading
+     * through `backend.get` would serve this session's own last autosave out
+     * of the write-through overlay, which is the exact clobber the cross-tab
+     * listener exists to end. The adopted value replaces the local copy, so
+     * later reads and saves in this session continue from it.
+     */
+    adoptSave(key, raw) {
+      let data;
+      try {
+        data = JSON.parse(raw);
+      } catch {
+        return null;
+      }
+      if (!data || data.key !== key) return null;
+      const slot = `${KEYS.save}.${key}`;
+      memory.set(slot, raw);
+      readJSONCache.set(slot, { raw, value: data });
+      return data;
+    },
+    /**
      * Drops daily save slots older than `keepDays`. A fresh daily:YYYY-MM-DD
      * slot appears every day and nothing else ever removes it, so without this
      * the bank grows ~365 keys a year until the quota fills and saves stop

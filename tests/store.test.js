@@ -94,6 +94,36 @@ test('each puzzle keeps its own save; a tier switch leaves the others alone', ()
   assert.equal(store.loadSave('easy:3').grid, 'a', 'clearing one save leaves the rest');
 });
 
+test('adoptSave takes the other tab write, not this session own autosave', () => {
+  // The cross-tab race: both tabs autosave the same slot. The loser must read
+  // the winner's board, which loadSave cannot do - the write-through overlay
+  // answers with the loser's own last write.
+  const storage = fakeStorage();
+  const a = createStore(storage);
+  const b = createStore(storage);
+  b.saveGame({ key: 'easy:0', grid: 'B-BOARD' });
+  a.saveGame({ key: 'easy:0', grid: 'A-BOARD' });
+  assert.equal(b.loadSave('easy:0').grid, 'B-BOARD', 'loadSave is shadowed by the overlay');
+  const winning = storage.dump()['sudoku.v1.save.easy:0'];
+  assert.equal(b.adoptSave('easy:0', winning).grid, 'A-BOARD', 'the winning write is adopted');
+  assert.equal(b.loadSave('easy:0').grid, 'A-BOARD', 'the adopted save is what this session serves now');
+});
+
+test('a cleared slot is dropped by clearSave, not adopted', () => {
+  const storage = fakeStorage();
+  const store = createStore(storage);
+  store.saveGame({ key: 'daily:2026-12-03', grid: 'MINE' });
+  assert.equal(store.adoptSave('daily:2026-12-03', null), null, 'a removal adopts nothing');
+  store.clearSave('daily:2026-12-03'); // what app.js does on newValue === null
+  assert.equal(store.loadSave('daily:2026-12-03'), null, 'the stale local copy is gone');
+});
+
+test('adoptSave ignores a save written for another puzzle', () => {
+  const store = createStore(fakeStorage());
+  assert.equal(store.adoptSave('easy:0', JSON.stringify({ key: 'medium:4' })), null);
+  assert.equal(store.adoptSave('easy:0', '{{{not json'), null, 'a corrupt event value degrades to nothing');
+});
+
 test('the old single-slot save is picked up once and migrated', () => {
   const storage = fakeStorage({ 'sudoku.v1.save': JSON.stringify({ key: 'easy:2', grid: 'legacy' }) });
   const store = createStore(storage);

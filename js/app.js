@@ -683,12 +683,20 @@ window.addEventListener('pagehide', flush);
 // A second tab on the same puzzle used to clobber this one silently: its
 // autosave overwrote this board's slot and nobody noticed. Adopt the write
 // instead - storage events fire only in the *other* tabs, so this cannot loop.
+// The board comes from event.newValue, never a re-read: loadSave would serve
+// this tab's own last autosave back out of the store's write-through overlay.
 window.addEventListener('storage', (event) => {
   if (!game || event.key !== store.saveSlotKey(game.key)) return;
-  const saved = store.loadSave(game.key);
+  clearTimeout(saveTimer); // our queued save is stale next to the other tab's
+  if (event.newValue === null) {
+    // the other tab finished the puzzle, which cleared the slot: do not
+    // resurrect it with our unfinished board
+    store.clearSave(game.key);
+    return;
+  }
+  const saved = store.adoptSave(game.key, event.newValue);
   const restored = saved && currentSpec && Game.fromJSON(saved, currentSpec);
   if (!restored) return;
-  clearTimeout(saveTimer); // our queued save is stale next to the other tab's
   game = restored;
   if (game.selected < 0) game.select(0);
   render();
