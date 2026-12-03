@@ -643,14 +643,21 @@ setInterval(() => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && game && game.status === 'playing' && game.runFrom) {
     game.pause();
-    saveSoon();
     render();
+  }
+  if (document.hidden && game && game.status !== 'won') {
+    // flush now, not via saveSoon: the debounce can be frozen before it runs
+    store.saveGame(game.toJSON());
   }
 });
 
-window.addEventListener('beforeunload', () => {
+// iOS Safari does not fire beforeunload on navigate/background: pagehide is
+// the reliable last write, and visibilitychange above already covers tab-hide
+const flush = () => {
   if (game && game.status !== 'won') store.saveGame(game.toJSON());
-});
+};
+window.addEventListener('beforeunload', flush);
+window.addEventListener('pagehide', flush);
 
 // ---------------------------------------------------------------------------
 // boot
