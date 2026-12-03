@@ -381,21 +381,36 @@ let pointerDown = false;
 el.board.addEventListener('pointerdown', (event) => {
   const cell = cellFromEvent(event);
   if (cell < 0) return;
+  // touch pointers are implicitly captured by the cell pressed down, so
+  // pointerover would never fire for the cells dragged over: release it and
+  // drag-to-select works with a finger, not just a mouse
+  if (event.target.hasPointerCapture?.(event.pointerId)) event.target.releasePointerCapture(event.pointerId);
   pointerDown = true;
   game.select(cell);
   render();
   cells[cell].button.focus({ preventScroll: true });
 });
 
-el.board.addEventListener('pointerover', (event) => {
+const dragSelect = (event) => {
   if (!pointerDown) return;
   const cell = cellFromEvent(event);
   if (cell < 0 || cell === game.selected) return;
   game.select(cell);
   render();
+};
+el.board.addEventListener('pointerover', dragSelect);
+// belt and braces: if a browser keeps the capture, pointermove still fires and
+// elementFromPoint reports the cell actually under the pointer
+el.board.addEventListener('pointermove', (event) => {
+  if (!pointerDown) return;
+  const under = document.elementFromPoint(event.clientX, event.clientY);
+  dragSelect({ target: under });
 });
 
 window.addEventListener('pointerup', () => {
+  pointerDown = false;
+});
+window.addEventListener('pointercancel', () => {
   pointerDown = false;
 });
 

@@ -221,7 +221,9 @@ body.is-won .clock { color: var(--success); }
   border-radius: var(--radius);
   box-shadow: var(--shadow-md);
   overflow: hidden;
-  touch-action: manipulation;
+  /* none, not manipulation: a pan gesture starting on the board would steal
+     the pointer (pointercancel) and break finger drag-to-select */
+  touch-action: none;
   user-select: none;
 }
 
