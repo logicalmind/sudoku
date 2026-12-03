@@ -52,8 +52,18 @@ export class Game {
 
   // -- clock ---------------------------------------------------------------
 
+  // wall clocks step (NTP, DST, manual edits): a backwards jump must never
+  // surface as negative elapsed time, which a best-times board could never beat
   elapsedMs() {
-    return this.accumulated + (this.runFrom ? this.now() - this.runFrom : 0);
+    return Math.max(0, this.accumulated + (this.runFrom ? this.now() - this.runFrom : 0));
+  }
+
+  /** Bank the current run, ignoring backwards clock steps. */
+  bankRun() {
+    if (this.runFrom) {
+      this.accumulated += Math.max(0, this.now() - this.runFrom);
+      this.runFrom = 0;
+    }
   }
 
   /** Starts (or resumes) the clock. A won game never runs again. */
@@ -66,10 +76,7 @@ export class Game {
   /** Stops the clock and freezes the board; `start`/player input resumes it. */
   pause() {
     if (this.status === 'won') return;
-    if (this.runFrom) {
-      this.accumulated += this.now() - this.runFrom;
-      this.runFrom = 0;
-    }
+    this.bankRun();
     this.status = 'paused';
   }
 
@@ -274,8 +281,7 @@ export class Game {
   checkWin() {
     if (this.status === 'won') return false;
     if (!this.isComplete() || !this.matchesSolution()) return false;
-    if (this.runFrom) this.accumulated += this.now() - this.runFrom;
-    this.runFrom = 0;
+    this.bankRun();
     this.status = 'won';
     return true;
   }

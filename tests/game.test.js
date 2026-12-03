@@ -153,6 +153,18 @@ test('undo/redo restores board and notes, and clears redo on a new move', () => 
   assert.equal(game.redo(), false);
 });
 
+test('a backwards clock step cannot produce a negative time', () => {
+  const { game, clock: c } = newGame();
+  c.advance(30_000);
+  c.state.now -= 130_000; // NTP / DST / manual edit jumps the wall clock back
+  assert.equal(game.elapsedMs(), 0, 'elapsed time floors at zero');
+  game.pause();
+  assert.ok(game.accumulated >= 0, 'pausing does not bank negative time');
+  game.start();
+  c.advance(10_000);
+  assert.equal(game.elapsedMs(), 10_000, 'the clock keeps running after the jump');
+});
+
 test('undo and redo are frozen behind the pause veil', () => {
   const { game } = newGame();
   const open = [...Array(CELLS).keys()].find((i) => !game.isGiven(i));

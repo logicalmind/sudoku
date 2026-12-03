@@ -142,6 +142,9 @@ export function createStore(source) {
     recordBest(mode, { timeMs, mistakes, hints }) {
       const all = this.getAllBest();
       const previous = all[mode];
+      // a clock step can hand us junk: never store, and never let it stand as
+      // the record a later solve must beat
+      if (!Number.isFinite(timeMs) || timeMs < 0) return { isRecord: false, best: previous ?? null };
       const isRecord = !previous || timeMs < previous.timeMs;
       if (isRecord) {
         all[mode] = { timeMs, mistakes, hints };

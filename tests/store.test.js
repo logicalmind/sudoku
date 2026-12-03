@@ -137,6 +137,14 @@ test('recordBest keeps the fastest time and reports the record', () => {
 
   store.recordBest('medium', { timeMs: 10_000, mistakes: 0, hints: 0 });
   assert.deepEqual(Object.keys(store.getAllBest()).sort(), ['easy', 'medium']);
+
+  for (const junk of [-1000, Number.NaN, undefined]) {
+    const r = store.recordBest('easy', { timeMs: junk, mistakes: 0, hints: 0 });
+    assert.equal(r.isRecord, false, `${String(junk)} is not a time`);
+    assert.equal(r.best.timeMs, 45_000, 'the real record survives junk input');
+  }
+  assert.equal(store.recordBest('daily', { timeMs: -1, mistakes: 0, hints: 0 }).best, null);
+  assert.equal(store.getBest('daily'), null, 'no negative phantom record was stored');
 });
 
 test('the daily spec is stable per date and varies across dates', () => {
