@@ -9,7 +9,7 @@ no dependencies.
 
 ```sh
 npm run serve      # then open http://localhost:8173/
-npm test           # 43 unit tests for the rules engine, game state, storage, puzzle bank
+npm test           # 53 unit tests for the rules engine, game state, storage, puzzle bank
 npm run puzzles    # rebuild js/puzzles.js from dev/solver.mjs
 ```
 
@@ -46,6 +46,7 @@ human-technique rater could not finish it without a guess.
 | `shift` + `1`–`9` | Clear every copy of that digit you placed |
 | `backspace` `0` `delete` | Erase the value, then the notes |
 | `n` | Pencil-note mode — digits toggle their corner mark |
+| `u` / `r` | Undo / redo |
 | `h` | Hint (3 per game) |
 | `p` / `space` | Pause (also pauses when the tab is hidden) |
 | `x` | New puzzle · `t` theme · `?` shortcuts |
@@ -63,7 +64,8 @@ runs while the tab is closed.
 - **In notes mode a digit toggles its own mark**: tap `7` to write the candidate,
   tap `7` again to remove it, leaving the other marks in that cell alone. Notes never
   live in a filled cell, and placing a digit prunes it from every peer's notes.
-- **Pausing freezes the board**: input, erase and hints are all rejected behind
-  the veil.
-- `tests/puzzles.test.js` proves every shipped puzzle has exactly one solution and
-  that the tiers really get harder, so a regenerated bank cannot quietly drift.
+- **Pausing freezes the board**: input, erase, hints and undo/redo are all
+  rejected behind the veil.
+- `tests/puzzles.test.js` proves every shipped puzzle has exactly one solution,
+  that the tiers really get harder, and that every puzzle rates to the technique
+  gate its tier declares, so a regenerated bank cannot quietly drift.
