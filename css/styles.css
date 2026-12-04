@@ -17,7 +17,17 @@ html[data-theme='light'] {
   --glow: #ffffff;
   --fg: #12151b;
   --muted: #5b6673;
-  --note: #46515f;
+  /* one hue per digit, tuned so every digit clears 4.5:1 on every surface the
+     theme can put behind it: board, shade, peer, same-digit, selected, error */
+  --d1: #b3123a;
+  --d2: #8f4704;
+  --d3: #6b5300;
+  --d4: #0c6a34;
+  --d5: #0a6273;
+  --d6: #1a4cc0;
+  --d7: #5a31b8;
+  --d8: #8c1772;
+  --d9: #3d4754;
   --border: #ccd4e0;
   --border-strong: #adb7c6;
   --grid-line: #c7cfd9;
@@ -30,8 +40,6 @@ html[data-theme='light'] {
   --accent-soft: #cfe1ff;
   --peer: #d6e5fb;
   --same: #c2d8ff;
-  --given: #0d1014;
-  --user: #1f5fe0;
   --error: #bd1f1f;
   --error-soft: #fadfdf;
   --success: #0f7040;
@@ -47,7 +55,16 @@ html[data-theme='dark'] {
   --glow: #1d2431;
   --fg: #eef1f6;
   --muted: #97a2b1;
-  --note: #aeb9c8;
+  /* dark counterparts: same hue order, lifted and desaturated for the floor */
+  --d1: #ff97a0;
+  --d2: #ffb272;
+  --d3: #f5cf51;
+  --d4: #62dfa0;
+  --d5: #4fd9e8;
+  --d6: #93bcff;
+  --d7: #c3adff;
+  --d8: #faa2e6;
+  --d9: #c4cdd9;
   --border: #333c48;
   --border-strong: #475262;
   --grid-line: #2b333e;
@@ -59,9 +76,8 @@ html[data-theme='dark'] {
   --accent: #6ea8ff;
   --accent-soft: #1e3152;
   --peer: #2b3a52;
-  --same: #33507f;
-  --given: #f3f6fa;
-  --user: #7fb1ff;
+  /* held below every --dN's 4.5:1 floor, which #33507f broke for the pale digits */
+  --same: #2b4160;
   --error: #ff7d72;
   --error-soft: #47201e;
   --success: #4ecb8b;
@@ -240,7 +256,6 @@ body.is-won .clock { color: var(--success); }
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   line-height: 1;
-  color: var(--user);
   appearance: none;
   -webkit-tap-highlight-color: transparent;
 }
@@ -260,7 +275,23 @@ body.is-won .clock { color: var(--success); }
   background: var(--cell-shade);
 }
 
-.cell.is-given { color: var(--given); font-weight: 600; }
+/* Digit identity: one hue per number, shared by the pad key, the pencil note and
+   the filled value, so a 7 is recognisable anywhere on screen. The value's hue
+   travels on data-value, which render() writes. Givens keep the hue and are told
+   apart by weight instead — clue and ink must still differ, and a hue per digit is
+   worth more than a hue per ownership. Bare attribute selectors: the pad states
+   below are class-qualified and stay in charge of their own keys. */
+[data-digit='1'], .cell[data-value='1'] .digit { color: var(--d1); }
+[data-digit='2'], .cell[data-value='2'] .digit { color: var(--d2); }
+[data-digit='3'], .cell[data-value='3'] .digit { color: var(--d3); }
+[data-digit='4'], .cell[data-value='4'] .digit { color: var(--d4); }
+[data-digit='5'], .cell[data-value='5'] .digit { color: var(--d5); }
+[data-digit='6'], .cell[data-value='6'] .digit { color: var(--d6); }
+[data-digit='7'], .cell[data-value='7'] .digit { color: var(--d7); }
+[data-digit='8'], .cell[data-value='8'] .digit { color: var(--d8); }
+[data-digit='9'], .cell[data-value='9'] .digit { color: var(--d9); }
+
+.cell.is-given { font-weight: 700; }
 .cell.in-peer { background: var(--peer); }
 .cell.is-selected { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
 .cell.is-flash { animation: flash 420ms ease-out; }
@@ -280,7 +311,6 @@ body.is-won .clock { color: var(--success); }
   justify-items: center;
   font-size: clamp(7px, 1.9vw, 10px);
   font-weight: 500;
-  color: var(--note);
   pointer-events: none;
 }
 
@@ -291,9 +321,11 @@ body.is-won .clock { color: var(--success); }
   box-shadow: inset 0 0 0 1px var(--accent);
 }
 
-/* after is-same-digit, equal specificity: a wrong cell that happens to share
-   the selected digit's value must keep its error tint */
+/* after the per-digit hues, and equal specificity: a wrong cell gives up its
+   digit hue for the error colour (notes never live in a filled cell, so the
+   value span is all there is to recolour) */
 .cell.is-wrong { color: var(--error); background: var(--error-soft); }
+.cell.is-wrong .digit { color: var(--error); }
 
 /* ---- veil (pause) ---- */
 
@@ -342,31 +374,72 @@ body.has-mistakes #mistakes { color: var(--error); }
 }
 
 .pad-digit {
+  position: relative;
   aspect-ratio: 0.72;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   background: linear-gradient(var(--surface), var(--surface-2));
   box-shadow: var(--shadow-sm), var(--inner-hi);
+  /* the digit sits high in the key so its count badge has the corner to itself */
+  display: grid;
+  place-content: center;
+  padding: 0 0 7px;
   font-size: clamp(16px, 4.4vw, 22px);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  color: var(--user);
 }
+
+/* How many squares this digit still needs, in the corner of its own key: the
+   answer to "which number is nearly done" without leaving the pad. render()
+   writes data-remaining; a 9 is hidden because an untouched board shows it nine
+   times over and it says nothing. Full opacity, hue inherited from the key —
+   these are tuned for 4.5:1 on every key background, so fading them would not. */
+.pad-digit::after {
+  content: attr(data-remaining);
+  position: absolute;
+  right: 4px;
+  bottom: 2px;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.pad-digit[data-remaining='9']::after { content: none; }
 
 .pad-digit:hover { background: var(--surface-2); }
 .pad-digit:active { transform: translateY(1px); box-shadow: var(--inner-hi); }
-.pad-digit[disabled] { color: var(--muted); opacity: 0.45; cursor: default; box-shadow: none; }
+/* exhausted: the corner count already says 0, so the key steps back by going
+   pale, never by fading — opacity would drop the weakest hues under 4.5:1, and
+   this is the one state the player studies to see what is left */
+.pad-digit[disabled] {
+  border-color: var(--border);
+  background: var(--surface-2);
+  filter: saturate(0.4);
+  cursor: default;
+  box-shadow: none;
+}
 
-body.notes-on .pad-digit { color: var(--muted); font-size: clamp(13px, 3.4vw, 17px); }
+/* notes mode: pencil, not ink — dashed rim, smaller glyph, colour pulled toward
+   grey. Not opacity: dimming the glyphs would take the weakest hues of this
+   palette under 4.5:1 against the key. saturate() fades them without that cost */
+body.notes-on .pad-digit {
+  border-style: dashed;
+  filter: saturate(0.45);
+  font-size: clamp(13px, 3.4vw, 17px);
+}
 
-/* number lock: the armed digit is the tool in hand (the selector carries the
-   body prefix so it outranks the dimmed notes-mode pad above), and the board
-   takes on the stamping affordance while the lock is live */
+/* number lock: the armed digit is the tool in hand — accent ring and fill carry
+   that, while the glyph keeps its own hue so the pad stays one numbering system.
+   The body-prefixed selector in the list is what outranks the notes-mode pencil
+   treatment above, so it also drops that rim and desaturation. The board takes on
+   the stamping affordance while the lock is live. */
 .pad-digit.is-locked, body.notes-on .pad-digit.is-locked {
-  color: var(--accent);
   border-color: var(--accent);
+  border-style: solid;
   background: var(--accent-soft);
+  filter: none;
   font-size: clamp(16px, 4.4vw, 22px);
+  opacity: 1;
 }
 
 body.lock-on .cell { cursor: cell; }

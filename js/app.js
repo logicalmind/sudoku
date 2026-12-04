@@ -148,6 +148,9 @@ function render() {
     }
 
     digitEl.textContent = value === EMPTY ? '' : String(value);
+    // the cell's hue follows its digit (see the --dN rules in styles.css)
+    if (value === EMPTY) delete button.dataset.value;
+    else button.dataset.value = String(value);
     const mask = game.notesAt(i);
     for (const mark of notesEl.children) {
       const d = Number(mark.dataset.digit);
@@ -162,12 +165,16 @@ function render() {
     button.tabIndex = i === roving ? 0 : -1;
   }
 
+  // each pad key doubles as a tally: the badge is how many squares that digit
+  // still needs, so "what is nearly finished" is answerable without scanning
   const counts = game.digitCounts();
   for (const button of el.pad.children) {
     const d = Number(button.dataset.digit);
-    button.disabled = counts[d] >= 9;
-    button.setAttribute('aria-label', `${d}, ${Math.max(0, 9 - counts[d])} left. Shift to clear all`);
-    button.title = `Fill ${d} · Shift+click clears every ${d} you placed`;
+    const remaining = Math.max(0, 9 - counts[d]);
+    button.disabled = remaining <= 0;
+    button.dataset.remaining = String(remaining);
+    button.setAttribute('aria-label', `${d}, ${remaining} left. Shift to clear all`);
+    button.title = `Fill ${d} · ${remaining} square${remaining === 1 ? '' : 's'} left · Shift+click clears every ${d} you placed`;
   }
 
   // while the lock is on the pad is a picker, not a filler: the armed digit

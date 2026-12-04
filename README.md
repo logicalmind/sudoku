@@ -60,6 +60,14 @@ runs while the tab is closed.
 
 - **Winning requires matching the solution**, not merely filling the grid: a
   complete but wrong board is not a win.
+- **Every digit has its own hue**, in the pad, in a filled square and in a pencil
+  note: light and dark themes carry separate `--d1`–`--d9` values, each tuned to
+  clear 4.5:1 on every background it can land on. Givens keep the same hue and are
+  set apart by weight instead; a wrong cell trades its hue for the error colour.
+- **Each pad key counts down**: the corner badge is how many squares that digit
+  still needs, so the near-finished digits are visible without scanning the board.
+  A digit with all nine placed dims to `0`, keeping its hue — that is the row the
+  player is reading. Screen readers get the same count in the key's label.
 - **Mistakes count distinct wrong fills** against the solution. Undo restores the
   board but not the mistake counter or the hint budget.
 - **In notes mode a digit toggles its own mark**: tap `7` to write the candidate,
