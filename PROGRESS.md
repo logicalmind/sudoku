@@ -1,5 +1,42 @@
 # PROGRESS
 
+## 2026-12-06 12:04
+
+### Completed
+
+- Full technical audit (architecture map, bug hunt, test-gap analysis); every
+  finding fixed, one commit each:
+  - `3140edd` — a JSON-primitive `sudoku.v1.cursor` threw in
+    `setPuzzleIndex` (strict-mode property assignment), crashing `startNew`
+    mid-flight after `currentMode` flipped. Now degrades to a fresh cursor.
+  - `e3ed553` — cross-tab storage handler dropped the queued autosave and
+    committed the raw event value into the overlay *before* validating it;
+    a rejected adoption poisoned the slot. Validate (parse → key → fromJSON)
+    first, adopt only what `Game` accepts.
+  - `b740c49` — best-time records sanitized `timeMs` only; corrupt/missing
+    `mistakes`/`hints` rendered as `undefined`. Companions now sanitize on
+    read and write; `Game.fromJSON` also stops trusting key/difficulty/label.
+  - `f449387` + `3140edd` tests — the two highest-value missing cases:
+    primitive-cursor read/write, and mistake accounting across undo *and*
+    redo (re-entry charges again, redo replays free).
+  - `c825bea` — `findConflicts` docstring no longer claims it flags empty
+    cells.
+- Left as-is (policy, documented here so it is not re-litigated): mistake
+  re-charge on undo+retype, `parsePuzzle` junk-tolerance, hidden notes on
+  given cells, keyboard `x` bypassing the disabled daily New button.
+
+### Current State
+
+- 76 tests pass. `main` carries the five audit fixes on top of `ef36832`.
+- Deployment verified after push (see the run linked in the commit thread);
+  the retry chain in `pages.yml` remains load-bearing.
+
+### Next Steps
+
+- Nothing open from the audit. Candidate future work: a DOM-level test
+  harness (jsdom or Playwright) to cover `app.js` invariants like the
+  `saveSoon` handover guard, which are currently untestable.
+
 ## 2026-12-06 00:54
 
 ### Completed
