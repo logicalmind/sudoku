@@ -74,6 +74,21 @@ test('corrupt values degrade to no data and are dropped', () => {
   assert.equal(storage.dump()['sudoku.v1.cursor'], undefined, 'the bad value is cleared');
 });
 
+test('a cursor that parses to a primitive still reads and writes safely', () => {
+  // valid JSON but not a map: property assignment on a primitive throws in
+  // strict mode, and an array loses named props on stringify — every shape
+  // must degrade to "no cursor", never crash the New-puzzle path
+  for (const raw of ['5', '"three"', 'true', '[]']) {
+    const storage = fakeStorage({ 'sudoku.v1.cursor': raw });
+    const store = createStore(storage);
+    assert.equal(store.getPuzzleIndex('easy'), 0, `${raw} holds no cursor`);
+    store.setPuzzleIndex('easy', 3);
+    assert.equal(store.getPuzzleIndex('easy'), 3, 'the fresh cursor round-trips');
+    store.setPuzzleIndex('hard', 1);
+    assert.equal(store.getPuzzleIndex('easy'), 3, 'one tier does not clobber another');
+  }
+});
+
 test('loadSave only resumes the puzzle it was written for', () => {
   const store = createStore(fakeStorage());
   store.saveGame({ key: 'easy:3', status: 'playing' });

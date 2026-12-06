@@ -89,9 +89,13 @@ export function createStore(source) {
       return Number.isInteger(n) && n >= 0 ? n : 0;
     },
     setPuzzleIndex(mode, index) {
-      const cursor = readJSON(KEYS.cursor) ?? {};
-      cursor[mode] = index;
-      backend.set(KEYS.cursor, JSON.stringify(cursor));
+      // readJSON hands back any parsed JSON: a hand-edited primitive (5, "x",
+      // true) would throw on property assignment in strict mode, and an array
+      // silently drops named props on stringify — both degrade to "no cursor"
+      const cursor = readJSON(KEYS.cursor);
+      const base = cursor && typeof cursor === 'object' && !Array.isArray(cursor) ? cursor : {};
+      base[mode] = index;
+      backend.set(KEYS.cursor, JSON.stringify(base));
     },
 
     // in-progress game — one slot per puzzle key, so switching tiers or to the
