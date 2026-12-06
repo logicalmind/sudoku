@@ -825,16 +825,27 @@ window.addEventListener('pagehide', flush);
 // this tab's own last autosave back out of the store's write-through overlay.
 window.addEventListener('storage', (event) => {
   if (!game || event.key !== store.saveSlotKey(game.key)) return;
-  clearTimeout(saveTimer); // our queued save is stale next to the other tab's
   if (event.newValue === null) {
     // the other tab finished the puzzle, which cleared the slot: do not
     // resurrect it with our unfinished board
     store.clearSave(game.key);
     return;
   }
-  const saved = store.adoptSave(game.key, event.newValue);
-  const restored = saved && currentSpec && Game.fromJSON(saved, currentSpec);
+  // Validate before committing anything: adopting first would shadow this
+  // tab's valid autosave with the raw event value and drop the queued save,
+  // even when Game.fromJSON is about to reject the incoming board (corrupt
+  // value, or a save written against an older puzzle bank)
+  let incoming;
+  try {
+    incoming = JSON.parse(event.newValue);
+  } catch {
+    return; // a corrupt event value cannot be adopted; keep our board
+  }
+  const restored =
+    incoming && incoming.key === game.key && currentSpec && Game.fromJSON(incoming, currentSpec);
   if (!restored) return;
+  clearTimeout(saveTimer); // our queued save is stale next to the other tab's
+  store.adoptSave(game.key, event.newValue);
   game = restored;
   if (game.selected < 0) game.select(0);
   render();
