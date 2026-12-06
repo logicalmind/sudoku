@@ -35,6 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: actions/configure-pages@v6
+        id: pages
       # No build step: stage the files the page loads, nothing else.
       - name: Stage site
         run: |
@@ -44,6 +45,44 @@ jobs:
       - uses: actions/upload-pages-artifact@v5
         with:
           path: _site
-      # uploading is not deploying; this publishes the site and emits page_url
-      - id: deploy
+      # uploading is not deploying; this publishes the site.
+      # The Pages backend blinks: it accepts the artifact, creates the
+      # deployment, then answers the status poll with
+      # "Deployment failed, try again later." (actions/deploy-pages#418). That
+      # failure is transient, so retry in-job with a settle delay instead of
+      # leaving a red X on main for a commit whose tests passed. Attempts are
+      # `continue-on-error` so a later one can run; the gate step below still
+      # fails the job if all three are rejected.
+      - id: deploy-1
+        name: Deploy to GitHub Pages
         uses: actions/deploy-pages@v5
+        continue-on-error: true
+      - name: Settle before retrying the deploy
+        if: steps.deploy-1.outcome == 'failure'
+        run: sleep 15
+      - id: deploy-2
+        name: Deploy to GitHub Pages (retry 1)
+        if: steps.deploy-1.outcome == 'failure'
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+      - name: Settle before retrying the deploy again
+        if: steps.deploy-2.outcome == 'failure'
+        run: sleep 30
+      - id: deploy-3
+        name: Deploy to GitHub Pages (retry 2)
+        if: steps.deploy-2.outcome == 'failure'
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+      # Whichever attempt won holds the page_url the environment links to.
+      - id: deploy
+        name: Publish the deployed Pages URL
+        env:
+          URL_1: ${{ steps.deploy-1.outputs.page_url }}
+          URL_2: ${{ steps.deploy-2.outputs.page_url }}
+          URL_3: ${{ steps.deploy-3.outputs.page_url }}
+        run: echo "page_url=${URL_1:-${URL_2:-$URL_3}}" >> "$GITHUB_OUTPUT"
+      - name: Fail the job if no deploy attempt succeeded
+        if: steps.deploy-3.outcome == 'failure'
+        run: |
+          echo "::error::GitHub Pages rejected all 3 deploy attempts. The artifact uploaded fine, so this is the Pages backend (actions/deploy-pages#418). Re-run the workflow; if the same commit keeps being refused, push a new commit for a fresh pages_build_version."
+          exit 1
