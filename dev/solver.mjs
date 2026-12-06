@@ -13,6 +13,7 @@ import {
   UNITS,
   bitCount,
   candidatesFor,
+  conflictCount,
   digitsOf,
 } from '../js/engine.js';
 
@@ -77,7 +78,14 @@ export function fillGrid(grid, rand = Math.random) {
   return false;
 }
 
-/** Solution count, stopping at `limit` — a count of 1 means the puzzle is well posed. */
+/**
+ * Solution count, stopping at `limit` — a count of 1 means the puzzle is well
+ * posed. The full grid is re-checked rather than trusted: candidates only ever
+ * exclude conflicts with what is already placed, so a grid handed in already
+ * contradictory (two 7s in a row) would otherwise reach "complete" and be
+ * counted as a solution. The search prunes nothing, so the check is once per
+ * leaf and the loop still stops at `limit`.
+ */
 export function countSolutions(input, limit = 2) {
   const grid = Uint8Array.from(input);
   let found = 0;
@@ -85,7 +93,7 @@ export function countSolutions(input, limit = 2) {
     if (found >= limit) return;
     const cell = pickEmpty(grid);
     if (cell === -1) {
-      found++;
+      if (conflictCount(grid) === 0) found++;
       return;
     }
     for (const d of digitsOf(candidatesFor(grid, cell))) {

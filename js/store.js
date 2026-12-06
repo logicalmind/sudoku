@@ -153,21 +153,47 @@ export function createStore(source) {
       const stamp = (d) =>
         `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
       const prefix = `${KEYS.save}.daily:`;
-      const stale = [];
-      for (let i = 0; i < (Number(source.length) || 0); i++) {
-        const key = typeof source.key === 'function' ? source.key(i) : null;
-        if (!key || !key.startsWith(prefix)) continue;
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(key.slice(prefix.length))) continue;
-        if (key.slice(prefix.length) < stamp(cutoff)) stale.push(key);
+      const staleDate = (key) =>
+        typeof key === 'string' &&
+        key.startsWith(prefix) &&
+        /^\d{4}-\d{2}-\d{2}$/.test(key.slice(prefix.length)) &&
+        key.slice(prefix.length) < stamp(cutoff);
+      const stale = new Set();
+      // Enumeration is not part of the Storage contract: a source that throws
+      // on `length` or `key()` must not take the boot down with it.
+      try {
+        for (let i = 0; i < (Number(source?.length) || 0); i++) {
+          const key = typeof source.key === 'function' ? source.key(i) : null;
+          if (staleDate(key)) stale.add(key);
+        }
+      } catch {
+        /* no enumeration available: the memory scan below still runs */
+      }
+      // and scan the write-through overlay too: a daily slot whose disk write
+      // failed (quota, Safari private mode) is invisible above but still ours
+      for (const key of memory.keys()) {
+        if (staleDate(key)) stale.add(key);
       }
       // remove after the scan: deleting mid-scan shifts source indices and skips keys
       for (const key of stale) backend.remove(key);
     },
 
     // best times per difficulty ('daily' included)
+    /**
+     * The best board, sanitized: an entry with a non-numeric or negative time
+     * is dropped rather than trusted, because one hand-edited or half-written
+     * record would otherwise render as `NaN:NaN` and stand as a time no real
+     * solve could beat. Copies travel out, so a caller cannot rewrite history
+     * through the parsed-value cache.
+     */
     getAllBest() {
       const best = readJSON(KEYS.best);
-      return best && typeof best === 'object' ? best : {};
+      if (!best || typeof best !== 'object') return {};
+      const clean = {};
+      for (const [mode, entry] of Object.entries(best)) {
+        if (entry && Number.isFinite(entry.timeMs) && entry.timeMs >= 0) clean[mode] = { ...entry };
+      }
+      return clean;
     },
     getBest(mode) {
       const entry = this.getAllBest()[mode];
@@ -182,6 +208,8 @@ export function createStore(source) {
       if (!Number.isFinite(timeMs) || timeMs < 0) return { isRecord: false, best: previous ?? null };
       const isRecord = !previous || timeMs < previous.timeMs;
       if (isRecord) {
+        // `all` is the sanitized copy, so this write also purges the corrupt
+        // entries it dropped
         all[mode] = { timeMs, mistakes, hints };
         backend.set(KEYS.best, JSON.stringify(all));
       }

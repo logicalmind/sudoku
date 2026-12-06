@@ -608,3 +608,54 @@ test('the number lock survives a save round-trip with or without notes', () => {
   assert.equal(junk.lockedDigit, 0, 'a digit outside 1-9 is dropped');
   assert.equal(junk.lockActive(), false);
 });
+
+test('selection and the mode toggles freeze behind the pause veil', () => {
+  const { game } = newGame();
+  const [a, b] = openCells(game);
+  game.select(a);
+  game.input(a, game.solution[a]);
+  game.pause();
+
+  assert.equal(game.toggleNotesMode(), false, 'notes mode stays as it was');
+  assert.equal(game.notesMode, false);
+  assert.equal(game.toggleNumberLock(), false, 'the lock cannot be armed through the veil');
+  assert.equal(game.numberLock, false);
+  assert.equal(game.chooseLockedDigit(4), false, 'no digit is armed either');
+  assert.equal(game.lockedDigit, 0);
+  game.select(b);
+  assert.equal(game.selected, a, 'the selection is frozen with the board');
+
+  game.togglePause();
+  assert.equal(game.status, 'playing');
+  game.select(b);
+  assert.equal(game.selected, b, 'selection moves again once resumed');
+  assert.equal(game.toggleNotesMode(), true);
+  assert.equal(game.toggleNumberLock(), true);
+  assert.equal(game.chooseLockedDigit(4), true);
+  assert.equal(game.lockedDigit, 4);
+});
+
+test('the stopped sentinel keeps t = 0 a live instant, and pause never starts a clock', () => {
+  // a clock whose epoch is 0: with 0 as the "stopped" marker, start() would set
+  // runFrom = 0, read back as stopped, and the timer would never move
+  const c = clock(0);
+  const game = new Game({ puzzle: PUZZLE, solution: SOLUTION, key: 'easy:0', now: c.now });
+  assert.equal(game.runFrom, -1, 'an untouched game holds no run');
+  game.start();
+  assert.equal(game.runFrom, 0, 't = 0 is a legal instant to start from');
+  c.advance(7_000);
+  assert.equal(game.elapsedMs(), 7_000, 'the clock runs from the epoch');
+
+  // a fresh game that was never started: pausing it hides the board, it does
+  // not open a timed run the player never began
+  const idle = newGame();
+  idle.clock.advance(30_000);
+  idle.game.togglePause();
+  assert.equal(idle.game.status, 'paused');
+  idle.clock.advance(60_000);
+  assert.equal(idle.game.elapsedMs(), 0, 'no time accrues on a game that never started');
+  idle.game.togglePause();
+  assert.equal(idle.game.status, 'playing', 'resuming from the veil begins the run');
+  idle.clock.advance(4_000);
+  assert.equal(idle.game.elapsedMs(), 4_000);
+});

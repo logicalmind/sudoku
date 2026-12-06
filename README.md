@@ -9,7 +9,7 @@ no dependencies.
 
 ```sh
 npm run serve      # then open http://localhost:8173/
-npm test           # 53 unit tests for the rules engine, game state, storage, puzzle bank
+npm test           # 73 unit tests for the rules engine, game state, storage, puzzle bank
 npm run puzzles    # rebuild js/puzzles.js from dev/solver.mjs
 ```
 

@@ -7,7 +7,20 @@ import { PUZZLES, DIFFICULTIES } from './puzzles.js';
 import { dailySpec } from './daily.js';
 import { createStore } from './store.js';
 
-const store = createStore(localStorage);
+/**
+ * The storage object, or null when it cannot even be read. `localStorage` can
+ * throw on the property access itself (Safari with cookies blocked, sandboxed
+ * iframes), and store.js handles a missing backend as "memory only".
+ */
+function safeStorage() {
+  try {
+    return globalThis.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+const store = createStore(safeStorage());
 
 const el = {
   board: document.getElementById('board'),
@@ -291,6 +304,9 @@ function specFor(mode) {
 }
 
 function loadGame(mode, { resume = true } = {}) {
+  // whatever the player had on screen is about to be replaced: write it down
+  // first, or the last debounce window of moves vanishes with the old Game
+  flushSave();
   const spec = specFor(mode);
   currentSpec = spec;
   // a different board, or a fresh one: the digit in hand belonged to the old grid
@@ -312,6 +328,7 @@ function loadGame(mode, { resume = true } = {}) {
 }
 
 function startNew(mode) {
+  flushSave();
   currentMode = mode;
   if (mode !== 'daily') {
     // the game on screen is finished with: the cursor moves on and its save
@@ -335,6 +352,9 @@ function startNew(mode) {
 
 function selectDifficulty(mode) {
   if (mode === currentMode) {
+    // the daily is fixed for the date: replaying it has no next puzzle to move
+    // to, and startNew would clear the save the player is partway through
+    if (mode === 'daily') return;
     startNew(mode);
     return;
   }
@@ -354,6 +374,8 @@ function selectDifficulty(mode) {
 
 function focusSelected() {
   if (game.selected < 0) game.select(0);
+  // a paused or won board takes no selection: the veil owns focus until it lifts
+  if (game.selected < 0) return;
   cells[game.selected].button.focus({ preventScroll: true });
 }
 
@@ -365,7 +387,9 @@ function moveSelection(dr, dc) {
   );
   game.select(next);
   render();
-  cells[next].button.focus({ preventScroll: true });
+  // focus follows the selection, not the keystroke: on a frozen board the
+  // selection does not move, so neither does the caret
+  cells[game.selected >= 0 ? game.selected : from].button.focus({ preventScroll: true });
 }
 
 function input(cell, digit) {
@@ -509,7 +533,7 @@ for (const button of el.pad.children) {
     if (event.shiftKey) clearAll(digit);
     // the pad's other job while locked: choose which digit the board stamps
     else if (game.numberLock) {
-      game.chooseLockedDigit(digit);
+      if (game.chooseLockedDigit(digit)) saveSoon();
       render();
     } else input(game.selected, digit);
   });
@@ -692,7 +716,12 @@ window.addEventListener('keydown', (event) => {
 
 function showWin(celebrate) {
   const timeMs = game.elapsedMs();
-  const recorded = store.recordBest(currentMode, { timeMs, mistakes: game.mistakes, hints: game.hints });
+  // resuming an already-finished board (or adopting another tab's win) shows
+  // the modal without celebrating: re-reporting its time on every look would
+  // rewrite the record with a clock that includes the time spent looking at it
+  const recorded = celebrate
+    ? store.recordBest(currentMode, { timeMs, mistakes: game.mistakes, hints: game.hints })
+    : { isRecord: false };
   el.winTime.textContent = formatTime(timeMs);
   el.winMistakes.textContent = String(game.mistakes);
   el.winHints.textContent = `${game.hints}/${HINT_LIMIT}`;
@@ -744,24 +773,34 @@ for (const modal of [el.winModal, el.helpModal]) {
 let saveTimer = 0;
 function saveSoon() {
   clearTimeout(saveTimer);
+  // capture the board this save belongs to: switching puzzles replaces `game`,
+  // and a late timer must not write the new board into the old board's slot
+  const target = game;
+  if (!target) return;
   // the guard belongs in the timer: a win can land while the save is in flight,
   // and showWin has already cleared the save
   saveTimer = setTimeout(() => {
-    if (game.status === 'won') return;
-    store.saveGame(game.toJSON());
+    if (target !== game || target.status === 'won') return;
+    store.saveGame(target.toJSON());
   }, 150);
+}
+
+/** Writes the current board now: a debounce can be frozen or dropped at a handover. */
+function flushSave() {
+  clearTimeout(saveTimer);
+  if (game && game.status !== 'won') store.saveGame(game.toJSON());
 }
 
 // clock tick: saves happen on mutation, tab-hide and unload, so this only repaints
 setInterval(() => {
-  if (game && game.status === 'playing' && game.runFrom) {
+  if (game && game.status === 'playing' && game.runFrom >= 0) {
     el.clock.textContent = formatTime(game.elapsedMs());
   }
 }, 500);
 
 // auto-pause when the tab goes away, so the clock reflects attention
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && game && game.status === 'playing' && game.runFrom) {
+  if (document.hidden && game && game.status === 'playing' && game.runFrom >= 0) {
     game.pause();
     render();
   }

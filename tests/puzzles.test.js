@@ -5,6 +5,7 @@ import { CELLS, formatGrid, isSolved, parsePuzzle } from '../js/engine.js';
 import { PUZZLES, DIFFICULTIES } from '../js/puzzles.js';
 import { countSolutions, ratePuzzle } from '../dev/solver.mjs';
 import { TIERS as TIER_SPECS } from '../dev/tiers.mjs';
+import { dailySpec } from '../js/daily.js';
 
 const TIERS = TIER_SPECS.map((t) => t.difficulty);
 // clue bands and technique gates the generator guarantees per tier
@@ -69,6 +70,44 @@ test('every puzzle rates to the technique gate its tier declares', () => {
       );
     }
   }
+});
+
+test('every puzzle in the bank is reachable as a daily', () => {
+  const bank = new Set();
+  for (const tier of TIERS) PUZZLES[tier].forEach((_, i) => bank.add(`${tier}:${i}`));
+  assert.equal(bank.size, 48, 'the shipped bank is 48 puzzles');
+
+  // One year of dates is the pool the rotation has to cover. A hash whose tier
+  // and slot bits correlate (raw FNV-1a over near-identical date strings) hits
+  // only a narrow diagonal of the (tier, slot) grid and strands most of it.
+  const seen = new Set();
+  for (let day = 0; day < 366; day++) {
+    const spec = dailySpec(new Date(2025, 0, 1 + day));
+    const index = PUZZLES[spec.difficulty].findIndex(([puzzle]) => puzzle === spec.puzzle);
+    assert.ok(index >= 0, `${spec.key}: daily is not an entry of its own tier`);
+    assert.equal(spec.solution, PUZZLES[spec.difficulty][index][1], `${spec.key}: solution mismatch`);
+    seen.add(`${spec.difficulty}:${index}`);
+  }
+
+  assert.deepEqual(
+    [...bank].filter((id) => !seen.has(id)),
+    [],
+    'a year of dailies never reaches these bank entries',
+  );
+  for (const tier of TIERS) {
+    const hits = [...seen].filter((id) => id.startsWith(`${tier}:`)).length;
+    assert.ok(hits >= 8, `${tier} is starved by the rotation: only ${hits} of its puzzles were picked`);
+  }
+});
+
+test('a full grid with a conflict is not counted as a solution', () => {
+  const answer = parsePuzzle(PUZZLES.easy[0][1]);
+  assert.equal(countSolutions(answer, 2), 1, 'a legal full grid is its own one solution');
+  // break legality without emptying anything: candidates are only checked for
+  // the empty cells, so the search would call this finished
+  const broken = Uint8Array.from(answer);
+  broken[0] = broken[1];
+  assert.equal(countSolutions(broken, 2), 0, 'a contradictory full grid is no solution');
 });
 
 test('no puzzle in the bank is already solved or empty', () => {

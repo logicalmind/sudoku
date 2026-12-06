@@ -177,6 +177,66 @@ test('recordBest keeps the fastest time and reports the record', () => {
   assert.equal(store.getBest('daily'), null, 'no negative phantom record was stored');
 });
 
+test('a corrupt best-times blob heals itself instead of blocking the board', () => {
+  const storage = fakeStorage({
+    'sudoku.v1.best': JSON.stringify({
+      easy: { timeMs: 'forty-five seconds', mistakes: 0, hints: 0 },
+      medium: null,
+      hard: { timeMs: -60_000, mistakes: 9, hints: 0 },
+      expert: { timeMs: Number.NaN, mistakes: 0, hints: 0 },
+      daily: { timeMs: 90_000, mistakes: 1, hints: 2 },
+    }),
+  });
+  const store = createStore(storage);
+
+  // one bad row used to poison the whole board: it rendered as `NaN:NaN` and
+  // every later solve had to beat a time no clock can produce
+  assert.deepEqual(Object.keys(store.getAllBest()), ['daily'], 'only the real record survives');
+  assert.equal(store.getBest('easy'), null);
+  assert.equal(store.getBest('expert'), null);
+
+  const all = store.getAllBest();
+  all.daily.timeMs = 1;
+  delete all.daily;
+  assert.equal(store.getBest('daily').timeMs, 90_000, 'the board owns a copy, not the cache');
+
+  const r = store.recordBest('easy', { timeMs: 45_000, mistakes: 0, hints: 0 });
+  assert.equal(r.isRecord, true, 'a corrupt entry must not stand as the time to beat');
+  assert.deepEqual(
+    Object.keys(JSON.parse(storage.getItem('sudoku.v1.best'))).sort(),
+    ['daily', 'easy'],
+    'the next write stores the sanitized map, so the junk is gone for good',
+  );
+});
+
+test('pruneOldDailySaves copes with un-enumerable storage and memory-only slots', () => {
+  const disk = new Map([['sudoku.v1.save.daily:2019-03-03', JSON.stringify({ key: 'daily:2019-03-03' })]]);
+  const source = {
+    getItem: (k) => (disk.has(k) ? disk.get(k) : null),
+    setItem: (k, v) => {
+      if (k.endsWith('2020-01-02')) throw new Error('quota'); // memory-only slot
+      disk.set(k, v);
+    },
+    removeItem: (k) => disk.delete(k),
+    // enumeration is not part of the Storage contract: Safari and sandboxed
+    // frames can refuse it, and boot must not die over a housekeeping sweep
+    get length() {
+      throw new Error('blocked');
+    },
+    key: () => null,
+  };
+  const store = createStore(source);
+  store.saveGame({ key: 'daily:2020-01-02', grid: 'x' }); // stale, and never reached disk
+  store.saveGame({ key: 'daily:2026-12-02', grid: 'y' }); // today
+
+  store.pruneOldDailySaves(7, new Date(2026, 11, 2));
+
+  assert.equal(store.loadSave('daily:2020-01-02'), null, 'the memory-only stale slot is swept');
+  assert.equal(store.loadSave('daily:2026-12-02').grid, 'y', "today's daily survives");
+  assert.ok(disk.has('sudoku.v1.save.daily:2019-03-03'), 'an un-enumerable key is left alone, not fatal');
+  assert.equal(disk.has('sudoku.v1.save.daily:2020-01-02'), false, 'the failed write left nothing on disk');
+});
+
 test('the daily spec is stable per date and varies across dates', () => {
   const today = dailySpec(new Date(2026, 11, 2));
   assert.equal(today.key, 'daily:2026-12-02');

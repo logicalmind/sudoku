@@ -49,9 +49,10 @@ export class Game {
     this.undoStack = [];
     this.redoStack = [];
 
-    // clock: accumulated ms + the instant the current run started (0 when stopped)
+    // clock: accumulated ms + the instant the current run started (-1 = stopped;
+    // a sentinel of 0 would collide with a clock whose epoch is t = 0)
     this.accumulated = 0;
-    this.runFrom = 0;
+    this.runFrom = -1;
   }
 
   // -- clock ---------------------------------------------------------------
@@ -59,20 +60,20 @@ export class Game {
   // wall clocks step (NTP, DST, manual edits): a backwards jump must never
   // surface as negative elapsed time, which a best-times board could never beat
   elapsedMs() {
-    return Math.max(0, this.accumulated + (this.runFrom ? this.now() - this.runFrom : 0));
+    return Math.max(0, this.accumulated + (this.runFrom >= 0 ? this.now() - this.runFrom : 0));
   }
 
   /** Bank the current run, ignoring backwards clock steps. */
   bankRun() {
-    if (this.runFrom) {
+    if (this.runFrom >= 0) {
       this.accumulated += Math.max(0, this.now() - this.runFrom);
-      this.runFrom = 0;
+      this.runFrom = -1;
     }
   }
 
   /** Starts (or resumes) the clock. A won game never runs again. */
   start() {
-    if (this.status === 'won' || this.runFrom) return;
+    if (this.status === 'won' || this.runFrom >= 0) return;
     this.status = 'playing';
     this.runFrom = this.now();
   }
@@ -86,7 +87,9 @@ export class Game {
 
   togglePause() {
     if (this.status === 'won') return;
-    if (this.status === 'paused' || !this.runFrom) this.start();
+    // never start a clock the player never ran: pausing an unstarted game just
+    // hides the board, it does not begin a timed run behind the veil
+    if (this.status === 'paused') this.start();
     else this.pause();
   }
 
@@ -184,6 +187,7 @@ export class Game {
   // -- mutation ------------------------------------------------------------
 
   select(index) {
+    if (this.status !== 'playing') return;
     if (index < 0 || index >= CELLS) return;
     this.selected = index;
   }
@@ -202,6 +206,7 @@ export class Game {
    * land on a cell chosen while the lock was painting the board.
    */
   toggleNumberLock() {
+    if (this.status !== 'playing') return this.numberLock;
     this.numberLock = !this.numberLock;
     if (!this.numberLock) this.selected = -1;
     return this.numberLock;
@@ -212,6 +217,7 @@ export class Game {
    * means "this one", never "fill the cell", so filling moves out of `input`.
    */
   chooseLockedDigit(digit) {
+    if (this.status !== 'playing') return false;
     if (!Number.isInteger(digit) || digit < 1 || digit > 9) return false;
     this.lockedDigit = digit;
     return true;
@@ -286,6 +292,7 @@ export class Game {
 
   /** Notes mode and the number lock are independent: neither releases the other. */
   toggleNotesMode() {
+    if (this.status !== 'playing') return this.notesMode;
     this.notesMode = !this.notesMode;
     return this.notesMode;
   }
@@ -376,7 +383,7 @@ export class Game {
     // A save cannot assert its own win - re-derive it from the board, or a
     // hand-edited status: 'won' would post a bogus time to the best board
     game.status = 'paused';
-    game.runFrom = 0;
+    game.runFrom = -1;
     game.checkWin();
     return game;
   }
