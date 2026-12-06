@@ -105,8 +105,9 @@ export function candidatesFor(grid, index) {
 export const ALL_DIGITS = 0b1111111110;
 
 /**
- * Marks every cell that participates in a duplicate, plus cells left empty once
- * the grid is full. Returns a Uint8Array of flags; use `conflictCount` for a total.
+ * Marks every cell that participates in a duplicate, within each row, column
+ * and box. Use `conflictCount` for a total. (Win detection composes this with
+ * `isFull` — a full grid alone is never a win.)
  */
 export function findConflicts(grid) {
   const flags = new Uint8Array(CELLS);
