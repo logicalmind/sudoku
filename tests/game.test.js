@@ -69,6 +69,27 @@ test('mistakes stay accurate when a wrong value is undone and cleared', () => {
   assert.equal(game.mistakes, 1, 'undo restores the board, not the mistake counter');
 });
 
+test('mistake accounting across undo and redo: a re-entry charges again, a redo replays free', () => {
+  // the suite pinned "undo restores the board, not the counter" but never
+  // exercised redo: the accounting must stay one charge per wrong *entry*,
+  // so replaying an already-charged fill is free and a fresh entry is not
+  const { game } = newGame();
+  const open = [...Array(CELLS).keys()].find((i) => !game.isGiven(i));
+  const wrong = game.solution[open] === 1 ? 2 : 1;
+
+  game.input(open, wrong);
+  assert.equal(game.mistakes, 1);
+
+  game.undo();
+  assert.equal(game.redo(), true, 'redo re-applies the wrong fill');
+  assert.equal(game.valueAt(open), wrong);
+  assert.equal(game.mistakes, 1, 'a replayed fill was already charged when first played');
+
+  game.undo();
+  game.input(open, wrong);
+  assert.equal(game.mistakes, 2, 'a fresh wrong entry after an undo is charged again');
+});
+
 test('notes mode toggles marks, never fills, and never counts a mistake', () => {
   const { game } = newGame();
   game.toggleNotesMode();
