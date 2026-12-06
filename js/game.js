@@ -357,7 +357,17 @@ export class Game {
   /** Rebuilds a saved game. `now` must be injected so the clock stays frozen. */
   static fromJSON(data, { puzzle, solution, now = () => Date.now() }) {
     if (!data || data.v !== 1) return null;
-    const game = new Game({ puzzle, solution, key: data.key, difficulty: data.difficulty, label: data.label, now });
+    // key/difficulty/label are display + identity data: a hand-edited or
+    // half-written save must not smuggle non-strings into the status bar
+    const str = (value) => (typeof value === 'string' ? value : '');
+    const game = new Game({
+      puzzle,
+      solution,
+      key: str(data.key),
+      difficulty: str(data.difficulty),
+      label: str(data.label),
+      now,
+    });
     if (typeof data.grid === 'string' && data.grid.replace(/[^0-9.]/g, '').length === CELLS) {
       game.grid = parsePuzzle(data.grid);
     }

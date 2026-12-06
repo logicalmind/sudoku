@@ -12,6 +12,13 @@ const KEYS = {
 };
 
 export function createStore(source) {
+  // A counter field is only trustworthy as a non-negative finite number;
+  // anything else (hand-edited, half-written) degrades to 0, never NaN/undefined
+  const sanitizeCount = (value) => {
+    const n = Number(value);
+    return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
+  };
+
   // Write-through overlay: every write lands in `memory` first, so the session
   // reads exactly what it wrote even when the disk write fails (quota, Safari
   // private mode). Reading memory before the source also stops a stale on-disk
@@ -187,15 +194,23 @@ export function createStore(source) {
      * The best board, sanitized: an entry with a non-numeric or negative time
      * is dropped rather than trusted, because one hand-edited or half-written
      * record would otherwise render as `NaN:NaN` and stand as a time no real
-     * solve could beat. Copies travel out, so a caller cannot rewrite history
-     * through the parsed-value cache.
+     * solve could beat. Companions are sanitized too: a record with a real
+     * time but corrupt mistakes/hints keeps the time and zeroes the counts,
+     * rather than rendering `undefined` in the table. Copies travel out, so a
+     * caller cannot rewrite history through the parsed-value cache.
      */
     getAllBest() {
       const best = readJSON(KEYS.best);
       if (!best || typeof best !== 'object') return {};
       const clean = {};
       for (const [mode, entry] of Object.entries(best)) {
-        if (entry && Number.isFinite(entry.timeMs) && entry.timeMs >= 0) clean[mode] = { ...entry };
+        if (entry && Number.isFinite(entry.timeMs) && entry.timeMs >= 0) {
+          clean[mode] = {
+            ...entry,
+            mistakes: sanitizeCount(entry.mistakes),
+            hints: sanitizeCount(entry.hints),
+          };
+        }
       }
       return clean;
     },
@@ -214,7 +229,7 @@ export function createStore(source) {
       if (isRecord) {
         // `all` is the sanitized copy, so this write also purges the corrupt
         // entries it dropped
-        all[mode] = { timeMs, mistakes, hints };
+        all[mode] = { timeMs, mistakes: sanitizeCount(mistakes), hints: sanitizeCount(hints) };
         backend.set(KEYS.best, JSON.stringify(all));
       }
       return { isRecord, best: all[mode] };

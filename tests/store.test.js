@@ -139,6 +139,26 @@ test('adoptSave ignores a save written for another puzzle', () => {
   assert.equal(store.adoptSave('easy:0', '{{{not json'), null, 'a corrupt event value degrades to nothing');
 });
 
+test('a record with a real time but corrupt counts keeps the time and zeroes the counts', () => {
+  // the companion fields were unsanitized while timeMs was guarded: a
+  // half-written record rendered as `undefined` / `undefined/3` in the table
+  const storage = fakeStorage({
+    'sudoku.v1.best': JSON.stringify({ easy: { timeMs: 60_000, mistakes: 'lots', hints: null } }),
+  });
+  const store = createStore(storage);
+  assert.deepEqual(store.getBest('easy'), { timeMs: 60_000, mistakes: 0, hints: 0 },
+    'the real time survives, the junk counts become zero');
+
+  store.recordBest('easy', { timeMs: 30_000, mistakes: undefined, hints: 2 });
+  assert.deepEqual(store.getBest('easy'), { timeMs: 30_000, mistakes: 0, hints: 2 },
+    'a new record never stores a junk companion');
+  assert.deepEqual(
+    JSON.parse(storage.getItem('sudoku.v1.best')).easy,
+    { timeMs: 30_000, mistakes: 0, hints: 2 },
+    'the sanitized record is what lands on disk',
+  );
+});
+
 test('the old single-slot save is picked up once and migrated', () => {
   const storage = fakeStorage({ 'sudoku.v1.save': JSON.stringify({ key: 'easy:2', grid: 'legacy' }) });
   const store = createStore(storage);
