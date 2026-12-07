@@ -91,6 +91,14 @@ html[data-theme='dark'] {
 
 html, body { height: 100%; }
 
+/* viewport-fit=cover runs the page under the notch and home indicator, so the
+   edge-anchored chrome pads itself by the insets. Also keeps a focused cell
+   clear of the browser's own bars when it scrolls into view (WCAG 2.4.11). */
+html {
+  scroll-padding-block: max(12px, env(safe-area-inset-top, 0px))
+    max(12px, env(safe-area-inset-bottom, 0px));
+}
+
 body {
   margin: 0;
   background-color: var(--bg);
@@ -125,7 +133,9 @@ kbd {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 10px clamp(12px, 4vw, 28px);
+  padding-block: max(10px, env(safe-area-inset-top, 0px)) 10px;
+  padding-inline: max(clamp(12px, 4vw, 28px), env(safe-area-inset-left, 0px))
+    max(clamp(12px, 4vw, 28px), env(safe-area-inset-right, 0px));
   background: var(--surface);
   border-bottom: 1px solid var(--border);
   box-shadow: var(--shadow-sm);
@@ -217,7 +227,7 @@ body.is-won .clock { color: var(--success); }
   flex-direction: column;
   align-items: center;
   gap: 14px;
-  padding: 14px clamp(12px, 4vw, 28px) 28px;
+  padding: 14px clamp(12px, 4vw, 28px) max(28px, env(safe-area-inset-bottom, 0px));
   width: 100%;
   margin: 0 auto;
   max-width: 560px;
@@ -529,7 +539,9 @@ html[data-theme='dark'] .btn-primary { color: #10131a; }
   border: 1px solid var(--border-strong);
   border-radius: 14px;
   width: min(420px, calc(100vw - 40px));
-  max-height: calc(100dvh - 40px);
+  /* the dialog is centered by the UA with margin auto, but a notch or home
+     indicator can still clip it edge-on */
+  max-height: calc(100dvh - 40px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   box-shadow: var(--shadow-lg);
 }
 

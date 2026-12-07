@@ -218,7 +218,7 @@ silent enhancement.
       `dialog:modal`/`::backdrop` `overscroll-behavior`; delete Esc/backdrop/focus
       JS and the `[hidden]` modal CSS. Keep `?`/`Esc` routed through
       `dialog.open`.
-- [ ] `css/styles.css`: `@media (forced-colors: active)` state block.
+- [x] `css/styles.css`: `@media (forced-colors: active)` state block.
 - [ ] `css/styles.css`: `env(safe-area-inset-*)` padding on `.topbar`, `.stage`,
       `.modal-card`; `scroll-padding-block-end` on the scrolling ancestor.
 - [ ] `css/styles.css`: `--target-size` + `pointer: coarse` bump for `.pad-digit`,
