@@ -231,7 +231,7 @@ silent enhancement.
 - [x] `index.html` + `js/app.js` + `js/store.js`: meta/`color-scheme` sync, no
       store-on-boot, `store.clearTheme()` + `remove()` support, un-store when the
       toggle matches the OS, `matchMedia` `change` listener.
-- [ ] `AGENTS.md`: record the compat policy; correct the theme row
+- [x] `AGENTS.md`: record the compat policy; correct the theme row
       (`sudoku.v1.theme` absent = follow OS) and the `css/styles.css` boundary
       wording.
 - [ ] `tests/store.test.js`: cover `clearTheme()` → `getTheme() === null` and the

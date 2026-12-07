@@ -33,6 +33,24 @@ test('round-trips theme, difficulty and cursor', () => {
   assert.equal(store.getPuzzleIndex('easy'), 2);
 });
 
+test('clearTheme drops the override so the OS preference can win again', () => {
+  const storage = fakeStorage({ 'sudoku.v1.theme': 'dark' });
+  const store = createStore(storage);
+  store.clearTheme();
+  assert.equal(store.getTheme(), null, 'absent value means follow the OS');
+  assert.equal('sudoku.v1.theme' in storage.dump(), false, 'the key itself is gone');
+
+  // clearTheme must also drop a session-pinned value when the write failed
+  const broken = createStore({
+    getItem: () => null,
+    setItem() { throw new Error('denied'); },
+    removeItem() { throw new Error('denied'); },
+  });
+  broken.setTheme('light');
+  broken.clearTheme();
+  assert.equal(broken.getTheme(), null, 'the in-memory copy is removed too');
+});
+
 test('a storage backend that throws still serves the session', () => {
   const store = createStore({
     getItem() { throw new Error('denied'); },
