@@ -6,7 +6,7 @@
   color-scheme: light dark;
 }
 
-/* [hidden] must win over the display values set on the veil, notes and modals. */
+/* [hidden] must win over the display values set on the veil and notes. */
 [hidden] {
   display: none !important;
 }
@@ -519,26 +519,29 @@ html[data-theme='dark'] .btn-primary { color: #10131a; }
 
 /* ---- modals ---- */
 
+/* native <dialog>: showModal() puts it in the top layer with focus trapped and
+   the page inert, ::backdrop is the scrim, Esc and closedby="any" close it */
 .modal {
-  position: fixed;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  padding: 20px;
-  background: rgb(10 12 16 / 0.5);
-}
-
-.modal-card {
-  width: min(420px, 100%);
+  padding: 22px;
+  /* UA default is overflow: auto; keep scroll chains off the page behind */
+  overscroll-behavior: contain;
   background: var(--surface);
   border: 1px solid var(--border-strong);
   border-radius: 14px;
-  padding: 22px;
+  width: min(420px, calc(100vw - 40px));
+  max-height: calc(100dvh - 40px);
   box-shadow: var(--shadow-lg);
 }
 
+.modal::backdrop {
+  background: rgb(10 12 16 / 0.5);
+  /* ::backdrop defaults to overflow: visible, so it ignores overscroll-behavior;
+     hidden makes it a non-scrollable scroll container that traps the gesture */
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
 .modal-kicker { margin: 0; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; }
-.modal-card h2 { margin: 4px 0 14px; font-size: 24px; }
+.modal h2 { margin: 4px 0 14px; font-size: 24px; }
 .modal-note { color: var(--success); font-weight: 600; font-size: 13px; margin: 10px 0 0; }
 .modal-actions { display: flex; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
 

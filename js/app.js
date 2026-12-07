@@ -598,19 +598,11 @@ window.addEventListener('keydown', (event) => {
     if (!REPEATS.has(key)) return;
   }
 
-  if (!el.helpModal.hidden) {
-    if (key === 'Escape' || key === '?') {
-      event.preventDefault();
-      hideModals();
-    }
-    return;
-  }
-
-  if (!el.winModal.hidden) {
-    if (key === 'Enter') {
-      event.preventDefault();
-      el.winNew.click();
-    } else if (key === 'Escape') {
+  // a modal owns the keyboard while it is open: Enter and Esc belong to the
+  // dialog, and board bindings (x, t, digits, ...) must not fire behind it
+  if (el.winModal.open || el.helpModal.open) {
+    // ? still toggles the shortcuts panel closed, mirroring the old behaviour
+    if (key === '?' && el.helpModal.open) {
       event.preventDefault();
       hideModals();
     }
@@ -692,7 +684,7 @@ window.addEventListener('keydown', (event) => {
 
   if (key === '?' || (key === '/' && event.shiftKey)) {
     event.preventDefault();
-    el.helpModal.hidden = false;
+    el.helpModal.showModal();
     return;
   }
 
@@ -714,6 +706,12 @@ window.addEventListener('keydown', (event) => {
 // modals
 // ---------------------------------------------------------------------------
 
+/** Closes every open dialog; native close() moves focus back and lifts inert. */
+function hideModals() {
+  if (el.winModal.open) el.winModal.close();
+  if (el.helpModal.open) el.helpModal.close();
+}
+
 function showWin(celebrate) {
   const timeMs = game.elapsedMs();
   // resuming an already-finished board (or adopting another tab's win) shows
@@ -732,8 +730,8 @@ function showWin(celebrate) {
   el.winNote.hidden = !recorded.isRecord;
   el.winNew.textContent = currentMode === 'daily' ? `Play ${label(lastNonDaily)}` : 'Next puzzle';
   el.winNew.dataset.mode = currentMode === 'daily' ? lastNonDaily : currentMode;
-  el.winModal.hidden = false;
-  el.winNew.focus();
+  // showModal(): top layer, trapped focus, page inert, Esc and back gesture
+  el.winModal.showModal();
   store.clearSave(game.key);
 }
 
@@ -742,11 +740,6 @@ function titles(mistakes, hints) {
   if (mistakes === 0) return 'Clean solve.';
   if (mistakes <= 2) return 'Nice.';
   return 'Done.';
-}
-
-function hideModals() {
-  el.winModal.hidden = true;
-  el.helpModal.hidden = true;
 }
 
 el.winClose.addEventListener('click', () => {
@@ -760,11 +753,10 @@ el.helpClose.addEventListener('click', () => {
   focusSelected();
 });
 
-for (const modal of [el.winModal, el.helpModal]) {
-  modal.addEventListener('click', (event) => {
-    if (event.target === modal) hideModals();
-  });
-}
+// Esc, scrim clicks and the back gesture are the dialog's own (closedby="any"
+// where supported); land back on the selected cell however the win dialog ends,
+// the way the old close buttons did.
+el.winModal.addEventListener('close', () => focusSelected());
 
 // ---------------------------------------------------------------------------
 // persistence + clock

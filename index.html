@@ -122,49 +122,52 @@
   </section>
 </main>
 
-<div class="modal" id="winModal" hidden role="dialog" aria-modal="true" aria-labelledby="winTitle">
-  <div class="modal-card">
-    <p class="modal-kicker" id="winKicker">Solved</p>
-    <h2 id="winTitle">Nice.</h2>
-    <dl class="win-stats">
-      <div><dt>Time</dt><dd id="winTime">0:00</dd></div>
-      <div><dt>Mistakes</dt><dd id="winMistakes">0</dd></div>
-      <div><dt>Hints</dt><dd id="winHints">0</dd></div>
-      <div><dt>Best</dt><dd id="winBest">—</dd></div>
-    </dl>
-    <p class="modal-note" id="winNote" hidden>New best time.</p>
-    <div class="modal-actions">
-      <button class="btn btn-primary" id="winNew">Next puzzle</button>
-      <button class="btn" id="winClose">Look at board</button>
-    </div>
+<!-- closedby="any" (Esc, the scrim, and the mobile back gesture) is only in
+     Chrome/Firefox: elsewhere the dialog simply keeps its Esc key and Close
+     button, which is the whole requirement. -->
+<dialog class="modal" id="winModal" closedby="any" aria-labelledby="winTitle">
+  <form method="dialog">
+  <p class="modal-kicker" id="winKicker">Solved</p>
+  <h2 id="winTitle">Nice.</h2>
+  <dl class="win-stats">
+    <div><dt>Time</dt><dd id="winTime">0:00</dd></div>
+    <div><dt>Mistakes</dt><dd id="winMistakes">0</dd></div>
+    <div><dt>Hints</dt><dd id="winHints">0</dd></div>
+    <div><dt>Best</dt><dd id="winBest">—</dd></div>
+  </dl>
+  <p class="modal-note" id="winNote" hidden>New best time.</p>
+  <div class="modal-actions">
+    <button class="btn btn-primary" value="new" id="winNew">Next puzzle</button>
+    <button class="btn" value="close" formmethod="dialog" id="winClose">Look at board</button>
   </div>
-</div>
+  </form>
+</dialog>
 
-<div class="modal" id="helpModal" hidden role="dialog" aria-modal="true" aria-labelledby="helpTitle">
-  <div class="modal-card">
-    <p class="modal-kicker">Keyboard</p>
-    <h2 id="helpTitle">Shortcuts</h2>
-    <table class="key-table">
-      <tbody>
-        <tr><td><kbd>←↑→↓</kbd> / <kbd>j</kbd> <kbd>k</kbd> <kbd>l</kbd></td><td>Move selection (<kbd>h</kbd> is the hint key)</td></tr>
-        <tr><td><kbd>1</kbd>–<kbd>9</kbd></td><td>Fill selected cell — or re-arm the locked digit while the lock is on</td></tr>
-        <tr><td><kbd>shift</kbd> + <kbd>1</kbd>–<kbd>9</kbd></td><td>Clear every copy of that digit</td></tr>
-        <tr><td><kbd>backspace</kbd> <kbd>0</kbd> <kbd>delete</kbd></td><td>Erase value, then notes</td></tr>
-        <tr><td><kbd>n</kbd></td><td>Pencil notes — a digit toggles its own mark</td></tr>
-        <tr><td><kbd>shift</kbd> + <kbd>N</kbd></td><td>Number lock: tap cells to fill the armed digit — or note it, with <kbd>n</kbd> on</td></tr>
-        <tr><td><kbd>u</kbd> / <kbd>r</kbd></td><td>Undo / redo</td></tr>
-        <tr><td><kbd>h</kbd></td><td>Hint (3 per game)</td></tr>
-        <tr><td><kbd>p</kbd> <kbd>space</kbd></td><td>Pause / resume</td></tr>
-        <tr><td><kbd>x</kbd></td><td>New puzzle</td></tr>
-        <tr><td><kbd>t</kbd></td><td>Toggle theme</td></tr>
-        <tr><td><kbd>?</kbd> / <kbd>esc</kbd></td><td>Open / close this panel</td></tr>
-      </tbody>
-    </table>
-    <div class="modal-actions">
-      <button class="btn btn-primary" id="helpClose">Close</button>
-    </div>
+<dialog class="modal" id="helpModal" closedby="any" aria-labelledby="helpTitle">
+  <form method="dialog">
+  <p class="modal-kicker">Keyboard</p>
+  <h2 id="helpTitle">Shortcuts</h2>
+  <table class="key-table">
+    <tbody>
+      <tr><td><kbd>←↑→↓</kbd> / <kbd>j</kbd> <kbd>k</kbd> <kbd>l</kbd></td><td>Move selection (<kbd>h</kbd> is the hint key)</td></tr>
+      <tr><td><kbd>1</kbd>–<kbd>9</kbd></td><td>Fill selected cell — or re-arm the locked digit while the lock is on</td></tr>
+      <tr><td><kbd>shift</kbd> + <kbd>1</kbd>–<kbd>9</kbd></td><td>Clear every copy of that digit</td></tr>
+      <tr><td><kbd>backspace</kbd> <kbd>0</kbd> <kbd>delete</kbd></td><td>Erase value, then notes</td></tr>
+      <tr><td><kbd>n</kbd></td><td>Pencil notes — a digit toggles its own mark</td></tr>
+      <tr><td><kbd>shift</kbd> + <kbd>N</kbd></td><td>Number lock: tap cells to fill the armed digit — or note it, with <kbd>n</kbd> on</td></tr>
+      <tr><td><kbd>u</kbd> / <kbd>r</kbd></td><td>Undo / redo</td></tr>
+      <tr><td><kbd>h</kbd></td><td>Hint (3 per game)</td></tr>
+      <tr><td><kbd>p</kbd> <kbd>space</kbd></td><td>Pause / resume</td></tr>
+      <tr><td><kbd>x</kbd></td><td>New puzzle</td></tr>
+      <tr><td><kbd>t</kbd></td><td>Toggle theme</td></tr>
+      <tr><td><kbd>?</kbd> / <kbd>esc</kbd></td><td>Open / close this panel</td></tr>
+    </tbody>
+  </table>
+  <div class="modal-actions">
+    <button class="btn btn-primary" value="close" formmethod="dialog" id="helpClose">Close</button>
   </div>
-</div>
+  </form>
+</dialog>
 
 <script type="module" src="js/app.js"></script>
 </body>
