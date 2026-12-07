@@ -243,8 +243,8 @@ silent enhancement.
       `.tool span` and `.diff-btn`.
 - [x] `css/styles.css`: reduced-motion opt-in per animation; delete the global
       `!important` reset.
-- [ ] `js/app.js`: WAAPI error flash; `js/app.js`: remove `beforeunload`.
-- [ ] Re-run `npx modern-web-guidance legacy-scan .` and confirm the
+- [x] `js/app.js`: WAAPI error flash; `js/app.js`: remove `beforeunload`.
+- [x] Re-run `npx modern-web-guidance legacy-scan .` and confirm the
       `dark-mode-toggle` finding is gone.
 
 ## Verification

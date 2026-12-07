@@ -1,4 +1,45 @@
-# PROGRESS
+## 2026-12-06 22:05
+
+### Completed
+
+- Web modernization plan executed end-to-end (`plans/web-modernization.md`,
+  14 steps, one commit each, 77 tests green):
+  - native `<dialog>` modals with `closedby="any"` + form-method close buttons
+    (`08a8489`), Forced Colors Mode restatement (`f12e3c4`), safe-area insets
+    (`b64444d`), 24px/44px touch-target floors with flex-wrap pad/tool rows
+    (`639bd24`), pause-veil `inert` (`c49154b`), one polite `role="status"`
+    live region — best-time written before `showModal()` because page-level
+    regions go inert behind dialogs (`d13d801`).
+  - theme now follows the OS until overridden: `store.clearTheme()`,
+    `matchMedia('change')` listener, `<meta name="color-scheme">` synced in
+    both the inline script and the cascade (`dee0b02`, `0d511ac`, tests in
+    `e1cb757`). AGENTS.md documents the Baseline compat policy (`61ecc98`).
+  - `<meta name="text-scale" content="scale">` + rem type + em breakpoints
+    (`395caa9`); container queries on `.toolrow`/`.difficulty-bar`
+    (`a26cd27`); reduced motion flipped to per-animation `no-preference`
+    opt-in (`99b6ff7`); mistake flash is now WAAPI and `beforeunload` is gone,
+    keeping the page bfcache-eligible (`be52628`).
+- `legacy-scan` re-run: **0 findings** (was 2). Playwright smoke passed:
+  help/win dialogs (focus trap, scrim light-dismiss, Esc, `?`), theme toggle
+  stores then clears on OS match, pause `inert`, mistake flash + live
+  announcements, full solve → win modal with best-time announcement, 320px
+  reflow with no x-overflow, dark theme at desktop.
+
+### Current State
+
+- `main` = `be52628`, 77 tests pass. Compat policy: Baseline widely-available
+  unconditionally; NA/LA only where absence degrades silently.
+- P2 backlog stays in `plans/web-modernization.md` (light-dark() token
+  collapse, invoker commands, content-visibility, scheduler.yield).
+
+### Next Steps
+
+- Optional manual pass in a headed browser: Forced Colors emulation, 200%
+  text scale, OS text-scale on, and the DevTools Back/forward-cache panel
+  (headless Chromium here never reports `persisted: true`, even for control
+  pages, so bfcache could not be confirmed programmatically).
+- DOM-level test harness (jsdom/Playwright) for `app.js` invariants remains
+  the standing candidate for future work.
 
 ## 2026-12-06 12:04
 
@@ -37,38 +78,3 @@
   harness (jsdom or Playwright) to cover `app.js` invariants like the
   `saveSoon` handover guard, which are currently untestable.
 
-## 2026-12-06 00:54
-
-### Completed
-
-- Diagnosed the red Pages run on `3711431`: `test` passed and the artifact
-  uploaded fine, but `actions/deploy-pages@v5` was refused three times by the
-  Pages backend (`Deployment failed, try again later.`, i.e.
-  actions/deploy-pages#418). Artifact content verified byte-identical to the
-  previous successful deploy; the commit only added `AGENTS.md`, which never
-  ships.
-- Hardened `.github/workflows/pages.yml`: three deploy attempts with 15s/30s
-  settle delays, `continue-on-error` on each attempt, a `deploy` step that
-  re-exports `page_url` from whichever attempt won (the environment URL still
-  resolves), and a gate step that fails the job only if all three are refused.
-- Proved it on the first push: `0448b8b` attempt 1 got the same backend
-  rejection, retry 1 deployed at 08:51:25Z. Run 47629964461 green, 73 tests
-  pass.
-
-### Current State
-
-- `main` = `0448b8b`, deployed and live at https://logicalmind.github.io/sudoku/.
-- No linter/formatter in the repo; CI is `.github/workflows/pages.yml`
-  (`npm test` then stage `index.html`, `css/`, `js/`).
-- The Pages backend flake is still active repo-wide — first deploy attempts
-  are being rejected, so the retry chain is load-bearing.
-
-### Next Steps
-
-- If a run ever goes red at the gate step, the backend is refusing all three
-  attempts: re-run the workflow, and push a new commit if the same SHA keeps
-  being rejected (`pages_build_version` is `GITHUB_SHA`, so same-SHA reruns
-  reproduce the failure).
-- Never recover a failed Pages deploy with `gh run rerun --failed` — it re-runs
-  `upload-pages-artifact` and deploy-pages then aborts with "Multiple artifacts
-  named github-pages". Use a full rerun or a new commit.
