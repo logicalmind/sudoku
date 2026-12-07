@@ -234,7 +234,7 @@ silent enhancement.
 - [x] `AGENTS.md`: record the compat policy; correct the theme row
       (`sudoku.v1.theme` absent = follow OS) and the `css/styles.css` boundary
       wording.
-- [ ] `tests/store.test.js`: cover `clearTheme()` → `getTheme() === null` and the
+- [x] `tests/store.test.js`: cover `clearTheme()` → `getTheme() === null` and the
       corrupt-value path unchanged; `npm test` green.
 - [ ] `index.html` + `css/styles.css`: `<meta name="text-scale" content="scale">`;
       drop `-webkit-text-size-adjust`; px → rem type; font-relative `clamp()`
