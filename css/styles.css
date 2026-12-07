@@ -18,6 +18,8 @@
 }
 
 html[data-theme='light'] {
+  /* the cascade, not the static meta, is what the UA widgets actually read */
+  color-scheme: light;
   --bg: #e8ecf3;
   --bg-edge: #dce2ec;
   --glow: #ffffff;
@@ -56,6 +58,7 @@ html[data-theme='light'] {
 }
 
 html[data-theme='dark'] {
+  color-scheme: dark;
   --bg: #080a0e;
   --bg-edge: #040609;
   --glow: #1d2431;
