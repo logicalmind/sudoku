@@ -241,7 +241,7 @@ silent enhancement.
       floors; px → `em` breakpoints.
 - [x] `css/styles.css`: `container-type: inline-size` + `@container` for
       `.tool span` and `.diff-btn`.
-- [ ] `css/styles.css`: reduced-motion opt-in per animation; delete the global
+- [x] `css/styles.css`: reduced-motion opt-in per animation; delete the global
       `!important` reset.
 - [ ] `js/app.js`: WAAPI error flash; `js/app.js`: remove `beforeunload`.
 - [ ] Re-run `npx modern-web-guidance legacy-scan .` and confirm the

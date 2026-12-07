@@ -70,13 +70,12 @@ let cells = []; // { button, digitEl, notesEl }
 let currentMode = startMode; // 'easy' | ... | 'daily'
 let lastNonDaily = startMode === 'daily' ? 'easy' : startMode;
 
-let flashCell = -1;
 // the last digit the player asked the pad or keyboard to place, with the cell it
 // went into: matching digits stay lit while that cell is still the selection,
 // which covers the stamps that leave the cell empty (pencil notes)
 let padDigit = EMPTY;
 let padDigitCell = -1;
-let flashUntil = 0;
+const reduceMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 // ---------------------------------------------------------------------------
 // theme
@@ -209,10 +208,6 @@ function render() {
     button.classList.toggle('in-peer', isPeer);
     button.classList.toggle('is-same-digit', sameDigit);
     button.classList.toggle('is-wrong', bad);
-    if (flashCell === i && performance.now() < flashUntil) {
-      button.classList.add('is-flash');
-      setTimeout(() => button.classList.remove('is-flash'), 420);
-    }
 
     digitEl.textContent = value === EMPTY ? '' : String(value);
     // the cell's hue follows its digit (see the --dN rules in styles.css)
@@ -451,6 +446,22 @@ function moveSelection(dr, dc) {
   cells[game.selected >= 0 ? game.selected : from].button.focus({ preventScroll: true });
 }
 
+// the mistake flash: WAAPI owns the timing now — the old class + setTimeout
+// pair raced the re-render window and a second mistake mid-flash was a no-op.
+// Reduced motion keeps the static is-wrong background and skips the flash.
+function flashError(cell) {
+  const button = cells[cell]?.button;
+  if (!button?.animate || reduceMotionQuery.matches) return;
+  const styles = getComputedStyle(document.documentElement);
+  button.animate(
+    [
+      { backgroundColor: styles.getPropertyValue('--error').trim() },
+      { backgroundColor: styles.getPropertyValue('--error-soft').trim() },
+    ],
+    { duration: 420, easing: 'ease-out' },
+  );
+}
+
 function input(cell, digit) {
   const result = game.input(cell, digit);
   if (result.changed) {
@@ -459,10 +470,7 @@ function input(cell, digit) {
     padDigit = game.lockActive() ? game.lockedDigit : digit;
     padDigitCell = cell;
   }
-  if (result.changed && result.mistake) {
-    flashCell = cell;
-    flashUntil = performance.now() + 460;
-  }
+  if (result.changed && result.mistake) flashError(cell);
   if (result.changed) {
     saveSoon();
     if (game.status === 'won') showWin(true);
@@ -496,7 +504,9 @@ function clearAll(digit) {
 function doHint() {
   const result = game.hint();
   if (!result.changed) {
-    if (game.hints >= HINT_LIMIT) el.hintBtn.animate?.([{ opacity: 1 }, { opacity: 0.4 }, { opacity: 1 }], { duration: 320 });
+    if (game.hints >= HINT_LIMIT && !reduceMotionQuery.matches) {
+      el.hintBtn.animate?.([{ opacity: 1 }, { opacity: 0.4 }, { opacity: 1 }], { duration: 320 });
+    }
     return;
   }
   if (game.status === 'won') showWin(true);
@@ -867,11 +877,12 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // iOS Safari does not fire beforeunload on navigate/background: pagehide is
-// the reliable last write, and visibilitychange above already covers tab-hide
+// the reliable last write, and visibilitychange above already covers tab-hide.
+// No beforeunload listener: its mere presence disqualifies the page from
+// bfcache, forcing a full re-boot on back-navigation.
 const flush = () => {
   if (game && game.status !== 'won') store.saveGame(game.toJSON());
 };
-window.addEventListener('beforeunload', flush);
 window.addEventListener('pagehide', flush);
 
 // A second tab on the same puzzle used to clobber this one silently: its
