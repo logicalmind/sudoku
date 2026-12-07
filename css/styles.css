@@ -561,6 +561,31 @@ html[data-theme='dark'] .btn-primary { color: #10131a; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .cell:focus-visible { outline-offset: -2px; }
 
+/* Forced Colors Mode (Windows High Contrast) strips box-shadow, gradients and
+   backdrop-filter — which is exactly how this UI paints selection, the same-digit
+   ring and the veil rim. Restate each of those states with outline/border and
+   system keywords so none of it rides on colour or shadow alone. */
+@media (forced-colors: active) {
+  .cell.is-selected { outline: 2px solid Highlight; outline-offset: -2px; }
+  .cell.is-same-digit { outline: 2px dotted Highlight; outline-offset: -2px; }
+  .cell.in-peer { outline: 1px solid GrayText; outline-offset: -1px; }
+  /* the 3x3 block structure loses its border-colour contrast; width keeps it */
+  .cell:nth-child(3n) { border-right-width: 2px; }
+  .cell:nth-child(n + 19):nth-child(-n + 27),
+  .cell:nth-child(n + 46):nth-child(-n + 54) { border-bottom-width: 2px; }
+  /* a wrong cell gets a non-colour mark: aria-invalid is the SR signal */
+  .cell.is-wrong .digit { text-decoration: underline; text-decoration-style: wavy; }
+  /* hue is the digit's identity on the board; the --dN pairs already clear
+     4.5:1 on every themed surface, and only the glyphs opt out of the palette.
+     Pad keys keep the forced palette: their disabled/locked states are shape- and
+     width-carried, not hue-carried. */
+  .digit, .notes span { forced-color-adjust: none; }
+  .board-veil { outline: 2px solid CanvasText; outline-offset: -2px; }
+  .tool[aria-pressed='true'], .pad-digit.is-locked { border-width: 2px; border-style: solid; }
+  .pad-digit[disabled], .tool[disabled] { color: GrayText; }
+  .modal { border: 1px solid CanvasText; }
+}
+
 /* seven tools share this track: labels give up before the phones-only block */
 @media (max-width: 560px) {
   .tool span { display: none; }

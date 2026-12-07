@@ -212,7 +212,7 @@ silent enhancement.
 
 ## Implementation steps (P0 + P1, one commit per item)
 
-- [ ] `index.html` + `css/styles.css` + `js/app.js`: `#winModal`/`#helpModal` →
+- [x] `index.html` + `css/styles.css` + `js/app.js`: `#winModal`/`#helpModal` →
       `<dialog closedby="any" aria-labelledby=…>`; `showModal()`/`close()` +
       `close` event; `<form method="dialog">` close buttons; `::backdrop` scrim;
       `dialog:modal`/`::backdrop` `overscroll-behavior`; delete Esc/backdrop/focus
