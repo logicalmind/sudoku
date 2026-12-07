@@ -221,7 +221,7 @@ silent enhancement.
 - [x] `css/styles.css`: `@media (forced-colors: active)` state block.
 - [x] `css/styles.css`: `env(safe-area-inset-*)` padding on `.topbar`, `.stage`,
       `.modal-card`; `scroll-padding-block-end` on the scrolling ancestor.
-- [ ] `css/styles.css`: `--target-size` + `pointer: coarse` bump for `.pad-digit`,
+- [x] `css/styles.css`: `--target-size` + `pointer: coarse` bump for `.pad-digit`,
       `.tool`, `.diff-btn`, `.icon-btn`; wrapping fallbacks on `.pad`/`.toolrow`.
 - [ ] `js/app.js` + `index.html`: `inert` on `.difficulty-bar`/`.controls` while
       paused, cleared in `setPaused`, `boot()` and every new-puzzle path.

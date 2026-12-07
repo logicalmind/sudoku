@@ -44,6 +44,7 @@ const el = {
   veil: document.getElementById('veil'),
   veilTitle: document.getElementById('veilTitle'),
   veilBtn: document.getElementById('veilBtn'),
+  controls: document.getElementById('controls'),
   winModal: document.getElementById('winModal'),
   winKicker: document.getElementById('winKicker'),
   winTitle: document.getElementById('winTitle'),
@@ -258,6 +259,10 @@ function renderVeil() {
   const paused = game.status === 'paused';
   el.veil.hidden = !paused;
   el.pauseBtn.setAttribute('aria-label', paused ? 'Resume' : 'Pause');
+  // the veil covers only the board: without inert, Tab would walk the pad and
+  // tool row behind it and type would act on a paused game
+  el.difficultyBar.toggleAttribute('inert', paused);
+  el.controls.toggleAttribute('inert', paused);
   if (paused) {
     el.veilTitle.textContent = 'Paused';
     el.veilBtn.textContent = 'Resume';
