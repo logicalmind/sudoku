@@ -239,7 +239,7 @@ silent enhancement.
 - [x] `index.html` + `css/styles.css`: `<meta name="text-scale" content="scale">`;
       drop `-webkit-text-size-adjust`; px → rem type; font-relative `clamp()`
       floors; px → `em` breakpoints.
-- [ ] `css/styles.css`: `container-type: inline-size` + `@container` for
+- [x] `css/styles.css`: `container-type: inline-size` + `@container` for
       `.tool span` and `.diff-btn`.
 - [ ] `css/styles.css`: reduced-motion opt-in per animation; delete the global
       `!important` reset.
