@@ -208,6 +208,10 @@ body.is-won .clock { color: var(--success); }
 /* ---- difficulty bar ---- */
 
 .difficulty-bar {
+  /* the tier pills react to the bar's own width, not the viewport: the bar is
+     capped at 560px inside a wider stage */
+  container-type: inline-size;
+  container-name: diffbar;
   display: flex;
   gap: 4px;
   width: min(560px, calc(100% - clamp(24px, 8vw, 56px)));
@@ -492,6 +496,8 @@ body.lock-on .cell { cursor: cell; }
 /* same wrap story as .pad: seven 44px tools overflow a phone row, so labels
    and icons reflow onto a second line instead of shrinking below target */
 .toolrow {
+  container-type: inline-size;
+  container-name: toolrow;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -638,15 +644,16 @@ html[data-theme='dark'] .btn-primary { color: #10131a; }
   .modal { border: 1px solid CanvasText; }
 }
 
-/* em-based breakpoints: they track text size, so scaled type flips the
-   layout at the same visual threshold as default type */
-@media (max-width: 35em) {
+/* seven tools share this track: labels give up before the phones-only block.
+   Container queries, not viewport queries: the row is the thing that runs out
+   of room, and the row can be narrow on a wide viewport. */
+@container toolrow (max-width: 32em) {
   .tool span { display: none; }
-}
-
-@media (max-width: 26.25em) {
   .tool { padding: 9px 2px; }
   .tool svg { width: 21px; height: 21px; }
+}
+
+@container diffbar (max-width: 24em) {
   /* share the track instead of overflowing it, so Daily stays on screen */
   .diff-btn { flex: 1 1 0; min-width: 0; padding: 6px 4px; text-align: center; font-size: 0.8125rem; }
 }

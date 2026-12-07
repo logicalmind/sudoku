@@ -236,7 +236,7 @@ silent enhancement.
       wording.
 - [x] `tests/store.test.js`: cover `clearTheme()` → `getTheme() === null` and the
       corrupt-value path unchanged; `npm test` green.
-- [ ] `index.html` + `css/styles.css`: `<meta name="text-scale" content="scale">`;
+- [x] `index.html` + `css/styles.css`: `<meta name="text-scale" content="scale">`;
       drop `-webkit-text-size-adjust`; px → rem type; font-relative `clamp()`
       floors; px → `em` breakpoints.
 - [ ] `css/styles.css`: `container-type: inline-size` + `@container` for
