@@ -9,12 +9,16 @@
 <meta name="color-scheme" content="light dark">
 <script>
   // set the theme before the stylesheet lands, or dark-mode users get a light
-  // flash until the deferred module script runs (mirrors js/app.js's default)
+  // flash until the deferred module script runs (mirrors js/app.js's default).
+  // the meta must name the scheme actually in use, or UA scrollbars and form
+  // controls render against the other one
   try {
     var saved = localStorage.getItem('sudoku.v1.theme');
-    document.documentElement.dataset.theme =
+    var theme =
       saved === 'light' || saved === 'dark' ? saved
       : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.dataset.theme = theme;
+    document.querySelector('meta[name="color-scheme"]').content = theme;
   } catch (err) { /* storage disabled: the module script's own fallback applies */ }
 </script>
 <link rel="stylesheet" href="css/styles.css">

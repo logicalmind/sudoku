@@ -81,6 +81,10 @@ export function createStore(source) {
     setTheme(theme) {
       backend.set(KEYS.theme, theme);
     },
+    /** Drops the override: an absent value means "follow the OS". */
+    clearTheme() {
+      backend.remove(KEYS.theme);
+    },
     getDifficulty() {
       const value = backend.get(KEYS.difficulty);
       return typeof value === 'string' && value.length ? value : null;

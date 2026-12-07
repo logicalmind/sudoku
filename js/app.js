@@ -82,17 +82,33 @@ let flashUntil = 0;
 // theme
 // ---------------------------------------------------------------------------
 
-function applyTheme(theme) {
+const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+
+function paintTheme(theme) {
   document.documentElement.dataset.theme = theme;
-  store.setTheme(theme);
+  // the static meta never syncs itself: name the scheme actually painted so
+  // UA widgets (scrollbars, form controls) follow the active theme
+  document.querySelector('meta[name="color-scheme"]').content = theme;
 }
 
-applyTheme(
-  store.getTheme() ?? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
-);
+// an absent key means "follow the OS", so boot paints without storing —
+// pinning on every visit would defeat the OS preference for good
+paintTheme(store.getTheme() ?? (darkQuery.matches ? 'dark' : 'light'));
 
-el.themeBtn.addEventListener('click', () => {
-  applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+function toggleTheme() {
+  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  // pinning the OS's own answer is a constraint, not a preference: clear the
+  // key so a later OS flip is still honoured
+  if (next === (darkQuery.matches ? 'dark' : 'light')) store.clearTheme();
+  else store.setTheme(next);
+  paintTheme(next);
+}
+
+el.themeBtn.addEventListener('click', toggleTheme);
+
+// the OS can flip mid-session; only an explicit override outranks it
+darkQuery.addEventListener('change', () => {
+  if (!store.getTheme()) paintTheme(darkQuery.matches ? 'dark' : 'light');
 });
 
 // ---------------------------------------------------------------------------
@@ -721,7 +737,7 @@ window.addEventListener('keydown', (event) => {
 
   if (key === 't' || key === 'T') {
     event.preventDefault();
-    applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+    toggleTheme();
     return;
   }
 
