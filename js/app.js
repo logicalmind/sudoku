@@ -45,6 +45,7 @@ const el = {
   veilTitle: document.getElementById('veilTitle'),
   veilBtn: document.getElementById('veilBtn'),
   controls: document.getElementById('controls'),
+  live: document.getElementById('live'),
   winModal: document.getElementById('winModal'),
   winKicker: document.getElementById('winKicker'),
   winTitle: document.getElementById('winTitle'),
@@ -123,6 +124,42 @@ function buildBoard() {
     el.board.appendChild(button);
     cells.push({ button, digitEl: digit, notesEl: notes });
   }
+}
+
+// ---------------------------------------------------------------------------
+// announcements
+// ---------------------------------------------------------------------------
+
+// One polite region (the clock repaints silently): mistakes, hint budget, the
+// lock and a new record are otherwise colour and label changes only. Announce
+// on transitions, never per keystroke, or the region becomes a firehose.
+const announced = { game: null, mistakes: 0, hints: 0, lock: false };
+
+function announce(message) {
+  // clear first so a repeated identical message still re-fires
+  live.textContent = '';
+  requestAnimationFrame(() => {
+    live.textContent = message;
+  });
+}
+
+function announceTransitions() {
+  // a restored, adopted or freshly built game seeds the snapshot silently
+  if (announced.game !== game) {
+    announced.game = game;
+    announced.mistakes = game.mistakes;
+    announced.hints = game.hints;
+    announced.lock = game.numberLock;
+    return;
+  }
+  const parts = [];
+  if (game.mistakes > announced.mistakes) parts.push(`Incorrect, ${game.mistakes} mistakes`);
+  if (game.hints > announced.hints) parts.push(`Hint used, ${HINT_LIMIT - game.hints} left`);
+  if (game.numberLock !== announced.lock) parts.push(game.numberLock ? 'Number lock on' : 'Number lock off');
+  announced.mistakes = game.mistakes;
+  announced.hints = game.hints;
+  announced.lock = game.numberLock;
+  if (parts.length > 0) announce(parts.join(', '));
 }
 
 // ---------------------------------------------------------------------------
@@ -226,6 +263,7 @@ function render() {
 
   const best = store.getBest(currentMode);
   el.bestTime.textContent = best ? formatTime(best.timeMs) : '—';
+  announceTransitions();
   renderDifficultyBar();
   renderVeil();
   renderBestBoard();
@@ -735,6 +773,11 @@ function showWin(celebrate) {
   el.winNote.hidden = !recorded.isRecord;
   el.winNew.textContent = currentMode === 'daily' ? `Play ${label(lastNonDaily)}` : 'Next puzzle';
   el.winNew.dataset.mode = currentMode === 'daily' ? lastNonDaily : currentMode;
+  if (recorded.isRecord) {
+    // set before the dialog goes up: a page-level live region is inert while a
+    // modal dialog is open, so this is the last moment it can be heard
+    el.live.textContent = `New best time, ${formatTime(timeMs)}`;
+  }
   // showModal(): top layer, trapped focus, page inert, Esc and back gesture
   el.winModal.showModal();
   store.clearSave(game.key);

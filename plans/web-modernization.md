@@ -223,7 +223,7 @@ silent enhancement.
       `.modal-card`; `scroll-padding-block-end` on the scrolling ancestor.
 - [x] `css/styles.css`: `--target-size` + `pointer: coarse` bump for `.pad-digit`,
       `.tool`, `.diff-btn`, `.icon-btn`; wrapping fallbacks on `.pad`/`.toolrow`.
-- [ ] `js/app.js` + `index.html`: `inert` on `.difficulty-bar`/`.controls` while
+- [x] `js/app.js` + `index.html`: `inert` on `.difficulty-bar`/`.controls` while
       paused, cleared in `setPaused`, `boot()` and every new-puzzle path.
 - [ ] `index.html` + `js/app.js`: one `role="status"` live region; announce
       mistake/hint/lock/new-best transitions from `render()` without re-announcing

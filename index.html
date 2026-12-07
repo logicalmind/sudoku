@@ -169,6 +169,10 @@
   </form>
 </dialog>
 
+<!-- one polite region for game-state changes; the clock keeps aria-live="off"
+     and repaints silently -->
+<p class="sr-only" id="live" role="status"></p>
+
 <script type="module" src="js/app.js"></script>
 </body>
 </html>
