@@ -3,7 +3,13 @@
 :root {
   --radius: 10px;
   --radius-sm: 9px;
+  /* WCAG 2.5.8 floor; touch gets the roomier pointer-coarse target */
+  --target-size: 24px;
   color-scheme: light dark;
+}
+
+@media (pointer: coarse) {
+  :root { --target-size: 44px; }
 }
 
 /* [hidden] must win over the display values set on the veil and notes. */
@@ -171,6 +177,8 @@ body.is-won .clock { color: var(--success); }
   place-items: center;
   width: 34px;
   height: 34px;
+  min-inline-size: var(--target-size);
+  min-block-size: var(--target-size);
   border: 1px solid var(--border-strong);
   border-radius: 8px;
   background: linear-gradient(var(--surface), var(--surface-2));
@@ -202,6 +210,7 @@ body.is-won .clock { color: var(--success); }
   border: 1px solid transparent;
   background: none;
   padding: 6px 12px;
+  min-block-size: var(--target-size);
   border-radius: 999px;
   color: var(--muted);
   white-space: nowrap;
@@ -377,14 +386,22 @@ body.is-won .clock { color: var(--success); }
 .status-sep { width: 1px; height: 14px; background: var(--border); }
 body.has-mistakes #mistakes { color: var(--error); }
 
+/* wraps instead of clipping: nine 44px keys cannot share a 320px row, so the
+   keys flow into a second line on coarse-pointer phones and stay one row on
+   desktop, where --target-size keeps all nine on the track */
 .pad {
-  display: grid;
-  grid-template-columns: repeat(9, 1fr);
+  display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
 .pad-digit {
   position: relative;
+  /* flex-basis is the target size, so wrapping happens at real touch width;
+     grow then shares the leftover track equally */
+  flex: 1 1 var(--target-size);
+  min-inline-size: var(--target-size);
+  min-block-size: var(--target-size);
   aspect-ratio: 0.72;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
@@ -454,9 +471,11 @@ body.notes-on .pad-digit {
 
 body.lock-on .cell { cursor: cell; }
 
+/* same wrap story as .pad: seven 44px tools overflow a phone row, so labels
+   and icons reflow onto a second line instead of shrinking below target */
 .toolrow {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
@@ -464,6 +483,9 @@ body.lock-on .cell { cursor: cell; }
   display: grid;
   justify-items: center;
   gap: 2px;
+  flex: 1 1 var(--target-size);
+  min-inline-size: var(--target-size);
+  min-block-size: var(--target-size);
   padding: 7px 2px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);

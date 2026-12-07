@@ -219,7 +219,7 @@ silent enhancement.
       JS and the `[hidden]` modal CSS. Keep `?`/`Esc` routed through
       `dialog.open`.
 - [x] `css/styles.css`: `@media (forced-colors: active)` state block.
-- [ ] `css/styles.css`: `env(safe-area-inset-*)` padding on `.topbar`, `.stage`,
+- [x] `css/styles.css`: `env(safe-area-inset-*)` padding on `.topbar`, `.stage`,
       `.modal-card`; `scroll-padding-block-end` on the scrolling ancestor.
 - [ ] `css/styles.css`: `--target-size` + `pointer: coarse` bump for `.pad-digit`,
       `.tool`, `.diff-btn`, `.icon-btn`; wrapping fallbacks on `.pad`/`.toolrow`.
