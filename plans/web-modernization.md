@@ -228,7 +228,7 @@ silent enhancement.
 - [x] `index.html` + `js/app.js`: one `role="status"` live region; announce
       mistake/hint/lock/new-best transitions from `render()` without re-announcing
       the clock.
-- [ ] `index.html` + `js/app.js` + `js/store.js`: meta/`color-scheme` sync, no
+- [x] `index.html` + `js/app.js` + `js/store.js`: meta/`color-scheme` sync, no
       store-on-boot, `store.clearTheme()` + `remove()` support, un-store when the
       toggle matches the OS, `matchMedia` `change` listener.
 - [ ] `AGENTS.md`: record the compat policy; correct the theme row

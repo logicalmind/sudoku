@@ -29,21 +29,31 @@ extension and no Node-only APIs may appear in `js/`.
 | `js/daily.js` | One puzzle per local calendar day via FNV-1a + mix | Reads the bank only; no solver |
 | `js/puzzles.js` | **Generated data — never hand-edit.** `[puzzle, solution]`, 81 chars, `.` = empty | Regenerate with `npm run puzzles` |
 | `js/app.js` | Module entry from `index.html`: DOM, input, autosave, modals, theme | The only file that touches `document` |
-| `css/styles.css` | Theming via `[data-theme]` + custom properties | `--d1`–`--d9` digit hues exist in both themes, each >= 4.5:1 contrast |
+| `css/styles.css` | Theming via `[data-theme]` + custom properties, native `<dialog>` modals, forced-colors state | `--d1`–`--d9` digit hues exist in both themes, each >= 4.5:1 contrast |
 
 | `dev/` | `solver.mjs` (solve/rate), `tiers.mjs` (bands + gates), `generate-puzzles.mjs`, `serve.mjs` | Never loaded by the page; `tests/puzzles.test.js` imports solver + tiers |
 
 `index.html` loads `js/app.js` as a module and carries a tiny inline script that
 picks the theme before first paint — if the default theme changes, change it in
-both places.
+both places. The inline script also syncs `<meta name="color-scheme">`; keep the
+two in step.
+
+Compatibility policy (see `plans/web-modernization.md`): Baseline widely
+available features are adopted unconditionally; newly available or limited
+availability features (`closedby="any"`, `container queries` guards, etc.) are
+only used where absence degrades silently — never write prescribed-fallback
+paths for them. `js/` ships with no polyfills or CDN imports.
 
 The central invariant: **the browser never solves anything.** Every puzzle ships
 with its solution, so hint, mistake check and the win test are table lookups.
 Keep solver logic in `dev/`.
 
 Storage keys are `sudoku.v1.*` (`save.<key>` one slot per puzzle, `theme`,
-`difficulty`, `cursor`, `best`). Cross-tab adoption (`adoptSave`) and the
-legacy single-slot migration are tested — preserve both when touching `store.js`.
+`difficulty`, `cursor`, `best`). `theme` absent means "follow the OS":
+`clearTheme()` removes the key rather than writing a value, and the app only
+writes it on an explicit toggle that differs from the OS preference. Cross-tab
+adoption (`adoptSave`) and the legacy single-slot migration are tested — preserve
+both when touching `store.js`.
 
 ## 3. Conventions
 
