@@ -138,16 +138,16 @@ tests/game.test.js:646 ("the selection is frozen with the board"). JSDoc states
 ## Steps
 
 Task A — `worker-128`, owns `js/game.js` + `tests/game.test.js`:
-- [ ] A1. `input()`: read the bit before `this.notes[cell] ^= 1 << digit` (:242),
+- [x] A1. `input()`: read the bit before `this.notes[cell] ^= 1 << digit` (:242),
       return `{ changed: true, ...(wasSet ? { noteRemoved: true } : {}) }`; the fill
       branch keeps `{ changed, mistake }`; extend the JSDoc at :226-231.
-- [ ] A2. `erase()`: `{ changed: true, noteRemoved: true }` on the notes-wipe path
+- [x] A2. `erase()`: `{ changed: true, noteRemoved: true }` on the notes-wipe path
       (:272) only; value path (:267) untouched; extend its JSDoc.
-- [ ] A3. `clearSelection()` next to `select()` with the status guard and a
+- [x] A3. `clearSelection()` next to `select()` with the status guard and a
       why-comment (`select()` rejects -1; removing a note must still let go).
-- [ ] A4. Update :509 to `{ changed: true, noteRemoved: true }`; confirm :505,
+- [x] A4. Update :509 to `{ changed: true, noteRemoved: true }`; confirm :505,
       :546, :548, :558, :593, :609 still pass unedited.
-- [ ] A5. New tests, lowercase sentence titles, near the notes/lock blocks:
+- [x] A5. New tests, lowercase sentence titles, near the notes/lock blocks:
       - `notes mode reports which toggle removed a mark and which added one` —
         add → `{ changed: true }` exactly, remove → `noteRemoved: true`, and the
         locked-digit path in notes mode reports the same way;
@@ -156,16 +156,16 @@ Task A — `worker-128`, owns `js/game.js` + `tests/game.test.js`:
       - `clearSelection lets go of the square and survives a save round-trip` —
         `select(a)` → `clearSelection()` → `-1`; `toJSON`/`fromJSON` restores `-1`;
         `numberLock`/`notesMode` untouched; frozen behind the pause veil.
-- [ ] A6. `npm test` green; commit on the branch.
+- [x] A6. `npm test` green; commit on the branch.
 
 Task B — `worker-64`, owns `js/app.js`:
-- [ ] B1. Add the two `if (result.noteRemoved) game.clearSelection();` lines at the
+- [x] B1. Add the two `if (result.noteRemoved) game.clearSelection();` lines at the
       locked positions, each with a one-line why-comment (the square lets go
       because its note is gone; the armed digit and the lock stay put).
-- [ ] B2. Leave `litDigit`, `sameDigit`, `padDigit`/`padDigitCell`, `pointerdown`,
+- [x] B2. Leave `litDigit`, `sameDigit`, `padDigit`/`padDigitCell`, `pointerdown`,
       `dragSelect`, `focusSelected` and `doHint` untouched; no new imports.
-- [ ] B3. `git diff --name-only` shows `js/app.js` only; `npm test` green.
-- [ ] B4. Manual pass below; commit on the branch.
+- [x] B3. `git diff --name-only` shows `js/app.js` only; `npm test` green.
+- [x] B4. Manual pass below; commit on the branch.
 
 ## Verification
 
