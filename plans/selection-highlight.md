@@ -93,16 +93,16 @@ still does; :627-629 says box-shadow paints selection and the same-digit ring.
 ## Steps
 
 Task A — `worker-64`, owns `css/styles.css` only:
-- [ ] A1. Replace :343-344 and :364-367 with the locked rules; add the `.cell.is-same-digit:focus-visible` solid-ring rule, leave :624-625 untouched.
-- [ ] A2. Delete `--peer` / `--same` from both theme blocks (:49-50, :87-89); keep `--accent-soft`.
-- [ ] A3. Delete only the `.cell.in-peer` line (:634) in the forced-colors block, and fix the comments at :29, :319-320, :627-629.
-- [ ] A4. `npm test` green, greps clean, manual + Forced Colors pass in both themes, commit on branch.
+- [x] A1. Replace :343-344 and :364-367 with the locked rules; add the `.cell.is-same-digit:focus-visible` solid-ring rule, leave :624-625 untouched.
+- [x] A2. Delete `--peer` / `--same` from both theme blocks (:49-50, :87-89); keep `--accent-soft`.
+- [x] A3. Delete only the `.cell.in-peer` line (:634) in the forced-colors block, and fix the comments at :29, :319-320, :627-629.
+- [x] A4. `npm test` green, greps clean, manual + Forced Colors pass in both themes, commit on branch.
 
 Task B — `worker-128`, owns `js/app.js` only:
-- [ ] B1. Delete the `isPeer` line (:202) and the `in-peer` toggle (:208).
-- [ ] B2. Rewrite `sameDigit` to the locked notes-aware expression; keep the `!isSel` guard and refresh its comment to say *why* notes count.
-- [ ] B3. Drop `PEERS` from the line-4 import once nothing else uses it.
-- [ ] B4. `npm test` green, manual pass, commit on branch.
+- [x] B1. Delete the `isPeer` line (:202) and the `in-peer` toggle (:208).
+- [x] B2. Rewrite `sameDigit` to the locked notes-aware expression; keep the `!isSel` guard and refresh its comment to say *why* notes count.
+- [x] B3. Drop `PEERS` from the line-4 import once nothing else uses it.
+- [x] B4. `npm test` green, manual pass, commit on branch.
 
 Integration: merge A and B (order irrelevant), then `npm test` once on the integration branch and repeat the board check with both changes live.
 

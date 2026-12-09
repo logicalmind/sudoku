@@ -1,3 +1,29 @@
+## 2026-12-08 23:24
+
+### Completed
+
+- Selection restyle shipped (`plans/selection-highlight.md`, local-model plan
+  → parallel worker worktrees → cross-model review → merged): the peer
+  row/col/box shadow is gone (`in-peer` rule, toggle and `--peer`/`--same`
+  tokens deleted from both themes); the selected cell is now `outline: 2px
+  dotted var(--accent); outline-offset: -2px` with no tint or box-shadow;
+  same-digit cells trade their tint for a dotted ring pinned per digit via
+  `.cell.is-same-digit[data-value='N'] { outline-color: var(--dN) }` with an
+  `--accent` fallback for notes-only matches; `sameDigit` in `app.js` now also
+  matches empty cells whose pencil notes hold the lit digit; `PEERS` import
+  pruned from `app.js` (engine untouched). One review iteration fixed three
+  comment-accuracy findings; Playwright smoke verified light/dark and Forced
+  Colors (solid/dotted `Highlight` restatements intact).
+
+### Current State
+
+- `main` = `c8c4387`, 77 tests pass, worktrees and temp branches removed.
+
+### Next Steps
+
+- DOM-level test harness (jsdom/Playwright) still the standing candidate —
+  the class toggles and notes-aware match remain manually verified only.
+
 ## 2026-12-06 22:05
 
 ### Completed
@@ -41,40 +67,4 @@
 - DOM-level test harness (jsdom/Playwright) for `app.js` invariants remains
   the standing candidate for future work.
 
-## 2026-12-06 12:04
-
-### Completed
-
-- Full technical audit (architecture map, bug hunt, test-gap analysis); every
-  finding fixed, one commit each:
-  - `3140edd` — a JSON-primitive `sudoku.v1.cursor` threw in
-    `setPuzzleIndex` (strict-mode property assignment), crashing `startNew`
-    mid-flight after `currentMode` flipped. Now degrades to a fresh cursor.
-  - `e3ed553` — cross-tab storage handler dropped the queued autosave and
-    committed the raw event value into the overlay *before* validating it;
-    a rejected adoption poisoned the slot. Validate (parse → key → fromJSON)
-    first, adopt only what `Game` accepts.
-  - `b740c49` — best-time records sanitized `timeMs` only; corrupt/missing
-    `mistakes`/`hints` rendered as `undefined`. Companions now sanitize on
-    read and write; `Game.fromJSON` also stops trusting key/difficulty/label.
-  - `f449387` + `3140edd` tests — the two highest-value missing cases:
-    primitive-cursor read/write, and mistake accounting across undo *and*
-    redo (re-entry charges again, redo replays free).
-  - `c825bea` — `findConflicts` docstring no longer claims it flags empty
-    cells.
-- Left as-is (policy, documented here so it is not re-litigated): mistake
-  re-charge on undo+retype, `parsePuzzle` junk-tolerance, hidden notes on
-  given cells, keyboard `x` bypassing the disabled daily New button.
-
-### Current State
-
-- 76 tests pass. `main` carries the five audit fixes on top of `ef36832`.
-- Deployment verified after push (see the run linked in the commit thread);
-  the retry chain in `pages.yml` remains load-bearing.
-
-### Next Steps
-
-- Nothing open from the audit. Candidate future work: a DOM-level test
-  harness (jsdom or Playwright) to cover `app.js` invariants like the
-  `saveSoon` handover guard, which are currently untestable.
 
