@@ -361,10 +361,11 @@ body.is-won .clock { color: var(--success); }
 .cell .digit { pointer-events: none; }
 
 /* same-digit trades its tint for a dotted ring, hue pinned per digit: (0,3,0)
-   beats the base rule and both focus rules, so source order never matters. A
-   notes-only match has no hue to borrow and falls back to --accent — still
-   unambiguous, as a lit digit from a selection means the selected cell
-   itself shows that value. */
+   beats the (0,2,0) base ring and both generic focus rules, but only ties
+   `.cell.is-same-digit:focus-visible` below — that rule stays last, so the
+   focused case is decided by source order. A notes-only match has no hue to
+   borrow and falls back to --accent — still unambiguous, as a lit digit from
+   a selection means the selected cell itself shows that value. */
 .cell.is-same-digit { outline: 2px dotted var(--accent); outline-offset: -2px; }
 .cell.is-same-digit[data-value='1'] { outline-color: var(--d1); }
 .cell.is-same-digit[data-value='2'] { outline-color: var(--d2); }
@@ -376,8 +377,12 @@ body.is-won .clock { color: var(--success); }
 .cell.is-same-digit[data-value='8'] { outline-color: var(--d8); }
 .cell.is-same-digit[data-value='9'] { outline-color: var(--d9); }
 /* focus stays visible on every focused cell that is NOT selected: (0,3,0)
-   outranks both state rules. Lines 624-625 stay untouched, and the selected
-   cell needs no such rule — `!isSel` makes the two states mutually exclusive. */
+   outranks both (0,2,0) state rules and ties the nine (0,3,0) per-digit hue
+   rules above — only source order keeps it ahead there, and moving it above
+   them would flip the focused ring to the digit hue. The `:focus-visible` /
+   `.cell:focus-visible` rules in the focus block below stay untouched, and
+   the selected cell needs no such rule — `!isSel` makes the two states
+   mutually exclusive. */
 .cell.is-same-digit:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 /* after the per-digit hues, and equal specificity: a wrong cell gives up its
