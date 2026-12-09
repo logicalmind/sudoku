@@ -1,7 +1,7 @@
 // Browser layer: builds the board, wires input, persists state. All rules live in
 // engine.js / game.js; this file only translates between DOM and Game.
 
-import { CELLS, EMPTY, PEERS, formatTime, rowOf, colOf, cellIndex, SIZE } from './engine.js';
+import { CELLS, EMPTY, formatTime, rowOf, colOf, cellIndex, SIZE } from './engine.js';
 import { Game, HINT_LIMIT } from './game.js';
 import { PUZZLES, DIFFICULTIES } from './puzzles.js';
 import { dailySpec } from './daily.js';
@@ -199,13 +199,15 @@ function render() {
     const value = game.valueAt(i);
     const given = game.isGiven(i);
     const isSel = i === selected;
-    const isPeer = selected >= 0 && PEERS[selected].includes(i);
-    const sameDigit = litDigit !== EMPTY && value === litDigit && !isSel;
+    // a noted digit is a live claim on that cell, so it lights the same way a
+    // placed one does: filled with the lit digit, or empty with that digit in
+    // its pencil notes (bitmask: bit d set = digit d noted)
+    const sameDigit = litDigit !== EMPTY && !isSel &&
+      (value === litDigit || (value === EMPTY && (game.notesAt(i) & (1 << litDigit)) !== 0));
     const bad = wrong[i] === 1 || conflicts[i] === 1;
 
     button.classList.toggle('is-given', given);
     button.classList.toggle('is-selected', isSel);
-    button.classList.toggle('in-peer', isPeer);
     button.classList.toggle('is-same-digit', sameDigit);
     button.classList.toggle('is-wrong', bad);
 
