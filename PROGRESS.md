@@ -1,3 +1,29 @@
+## 2026-12-08 23:53
+
+### Completed
+
+- Note-remove auto-deselect shipped (`plans/note-remove-deselect.md`,
+  local-model plan → parallel worker worktrees → cross-model review → merged):
+  removing a square's pencil note now clears that square's selection on every
+  path (lock-armed tap, notes-mode pad/keyboard digit, Backspace/Delete/0/erase
+  button); adding a note keeps the square selected. `Game.input`/`erase` report
+  `noteRemoved` (key absent otherwise — whole-object deepEqual tests demanded
+  it), new `Game.clearSelection()` exists because `select()` rejects `-1`;
+  `app.js` consumes the flag in its `input()`/`erase()` wrappers only. Armed
+  digit, number lock and notes mode are untouched; `litDigit` dies naturally
+  via `padDigitCell === selected`. 80 tests (+3), Playwright smoke verified all
+  removal paths, value-erase keeps selection, pause rejects, lock release
+  unchanged; 0 console errors.
+
+### Current State
+
+- `main` = `68b0278`, 80 tests pass, worktrees and temp branches removed.
+
+### Next Steps
+
+- DOM-level test harness (jsdom/Playwright) still the standing candidate —
+  `app.js` wiring remains verified by contract-mock harness + manual smoke only.
+
 ## 2026-12-08 23:24
 
 ### Completed
