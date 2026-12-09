@@ -26,7 +26,8 @@ html[data-theme='light'] {
   --fg: #12151b;
   --muted: #5b6673;
   /* one hue per digit, tuned so every digit clears 4.5:1 on every surface the
-     theme can put behind it: board, shade, peer, same-digit, selected, error */
+     theme can put behind it: board, shade, error — the same-digit ring also
+     traces a --dN outline, but it sits inside the cell over those same surfaces */
   --d1: #b3123a;
   --d2: #8f4704;
   --d3: #6b5300;
@@ -46,8 +47,6 @@ html[data-theme='light'] {
   --cell-shade: #eaf0fa;
   --accent: #1f5fe0;
   --accent-soft: #cfe1ff;
-  --peer: #d6e5fb;
-  --same: #c2d8ff;
   --error: #bd1f1f;
   --error-soft: #fadfdf;
   --success: #0f7040;
@@ -84,9 +83,6 @@ html[data-theme='dark'] {
   --cell-shade: #1e2733;
   --accent: #6ea8ff;
   --accent-soft: #1e3152;
-  --peer: #2b3a52;
-  /* held below every --dN's 4.5:1 floor, which #33507f broke for the pale digits */
-  --same: #2b4160;
   --error: #ff7d72;
   --error-soft: #47201e;
   --success: #4ecb8b;
@@ -316,8 +312,9 @@ body.is-won .clock { color: var(--success); }
 .cell:nth-child(9n):nth-child(3n) { border-right-color: var(--grid-strong); }
 
 /* Four of the nine 3x3 boxes take --cell-shade so the block structure reads at
-   a glance. :where() keeps this at the specificity of a bare class, so the peer,
-   selected, same-digit and wrong tints below all override it. */
+   a glance. :where() keeps this at the specificity of a bare class, so the
+   wrong-cell tint below still overrides it; the selection and same-digit states
+   are outlines now and leave the shade showing through. */
 .cell:where(:nth-child(-n + 27), :nth-child(n + 55)):is(:nth-child(9n + 4), :nth-child(9n + 5), :nth-child(9n + 6)),
 .cell:where(:nth-child(n + 28):nth-child(-n + 54)):is(:nth-child(9n + 1), :nth-child(9n + 2), :nth-child(9n + 3), :nth-child(9n + 7), :nth-child(9n + 8), :nth-child(9n)) {
   background: var(--cell-shade);
@@ -340,8 +337,10 @@ body.is-won .clock { color: var(--success); }
 [data-digit='9'], .cell[data-value='9'] .digit { color: var(--d9); }
 
 .cell.is-given { font-weight: 700; }
-.cell.in-peer { background: var(--peer); }
-.cell.is-selected { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
+/* the selected cell is normally the focused cell too, so this dotted ring IS
+   its focus indicator: (0,2,0) beats the bare `:focus-visible` rule's (0,1,0)
+   whatever the source order. No background — the cell keeps its own surface. */
+.cell.is-selected { outline: 2px dotted var(--accent); outline-offset: -2px; }
 /* the mistake flash lives in js/app.js as a WAAPI animation: the class +
    setTimeout pair it replaces raced the render window, and a second mistake
    mid-flash could not restart. Reduced motion is checked there. */
@@ -361,10 +360,30 @@ body.is-won .clock { color: var(--success); }
 
 .cell .digit { pointer-events: none; }
 
-.cell.is-same-digit {
-  background: var(--same);
-  box-shadow: inset 0 0 0 1px var(--accent);
-}
+/* same-digit trades its tint for a dotted ring, hue pinned per digit: (0,3,0)
+   beats the (0,2,0) base ring and both generic focus rules, but only ties
+   `.cell.is-same-digit:focus-visible` below — that rule stays last, so the
+   focused case is decided by source order. A notes-only match has no hue to
+   borrow and falls back to --accent — still unambiguous, as a lit digit from
+   a selection means the selected cell itself shows that value. */
+.cell.is-same-digit { outline: 2px dotted var(--accent); outline-offset: -2px; }
+.cell.is-same-digit[data-value='1'] { outline-color: var(--d1); }
+.cell.is-same-digit[data-value='2'] { outline-color: var(--d2); }
+.cell.is-same-digit[data-value='3'] { outline-color: var(--d3); }
+.cell.is-same-digit[data-value='4'] { outline-color: var(--d4); }
+.cell.is-same-digit[data-value='5'] { outline-color: var(--d5); }
+.cell.is-same-digit[data-value='6'] { outline-color: var(--d6); }
+.cell.is-same-digit[data-value='7'] { outline-color: var(--d7); }
+.cell.is-same-digit[data-value='8'] { outline-color: var(--d8); }
+.cell.is-same-digit[data-value='9'] { outline-color: var(--d9); }
+/* focus stays visible on every focused cell that is NOT selected: (0,3,0)
+   outranks both (0,2,0) state rules and ties the nine (0,3,0) per-digit hue
+   rules above — only source order keeps it ahead there, and moving it above
+   them would flip the focused ring to the digit hue. The `:focus-visible` /
+   `.cell:focus-visible` rules in the focus block below stay untouched, and
+   the selected cell needs no such rule — `!isSel` makes the two states
+   mutually exclusive. */
+.cell.is-same-digit:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 
 /* after the per-digit hues, and equal specificity: a wrong cell gives up its
    digit hue for the error colour (notes never live in a filled cell, so the
@@ -625,13 +644,13 @@ html[data-theme='dark'] .btn-primary { color: #10131a; }
 .cell:focus-visible { outline-offset: -2px; }
 
 /* Forced Colors Mode (Windows High Contrast) strips box-shadow, gradients and
-   backdrop-filter — which is exactly how this UI paints selection, the same-digit
-   ring and the veil rim. Restate each of those states with outline/border and
-   system keywords so none of it rides on colour or shadow alone. */
+   backdrop-filter and re-maps colours: the veil rim is pure box-shadow, and the
+   selection and same-digit outlines still lean on theme hues. Restate each of
+   those states with outline/border and system keywords so none of it rides on
+   colour or shadow alone. */
 @media (forced-colors: active) {
   .cell.is-selected { outline: 2px solid Highlight; outline-offset: -2px; }
   .cell.is-same-digit { outline: 2px dotted Highlight; outline-offset: -2px; }
-  .cell.in-peer { outline: 1px solid GrayText; outline-offset: -1px; }
   /* the 3x3 block structure loses its border-colour contrast; width keeps it */
   .cell:nth-child(3n) { border-right-width: 2px; }
   .cell:nth-child(n + 19):nth-child(-n + 27),
