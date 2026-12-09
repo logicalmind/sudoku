@@ -94,14 +94,14 @@ No HTTP endpoints or DTOs exist here, so the internal contract is what is locked
 
 ### Task 1 — defer the win-modal open until the gesture lands (worker-64)
 
-- [ ] Linked worktree + branch off `main` (e.g. `win-modal-gesture-dismiss`); never commit on `main`.
-- [ ] Read `js/app.js:540-595` (pointer flag, board handler) and `:789-815` (`showWin`) to place the guard in context.
-- [ ] Replace the bare `el.winModal.showModal();` in `showWin()` with the guarded block above, keeping a comment on why `showModal` (not `show`) is still the call.
-- [ ] Confirm nothing else in `showWin()` moved into the deferred branch (`clearSave`, `el.live`, `recordBest` stay synchronous).
-- [ ] `npm test` → 80/80 (no test edits).
-- [ ] Write `.playwright-cli/win-modal-smoke.mjs`; run paths A/B/C + dismissal/help checks until green.
-- [ ] `git status --porcelain` shows only `js/app.js`. Commit with a WHY-first message.
-- [ ] Hand the worktree diff to reviewer-local (Splash-JJMac128/QFN, thinking high) per the cross-model review protocol; iterate before merge.
+- [x] Linked worktree + branch off `main` (e.g. `win-modal-gesture-dismiss`); never commit on `main`.
+- [x] Read `js/app.js:540-595` (pointer flag, board handler) and `:789-815` (`showWin`) to place the guard in context.
+- [x] Replace the bare `el.winModal.showModal();` in `showWin()` with the guarded block above, keeping a comment on why `showModal` (not `show`) is still the call.
+- [x] Confirm nothing else in `showWin()` moved into the deferred branch (`clearSave`, `el.live`, `recordBest` stay synchronous).
+- [x] `npm test` → 80/80 (no test edits).
+- [x] Write `.playwright-cli/win-modal-smoke.mjs`; run paths A/B/C + dismissal/help checks until green.
+- [x] `git status --porcelain` shows only `js/app.js`. Commit with a WHY-first message.
+- [x] Hand the worktree diff to reviewer-local (Splash-JJMac128/QFN, thinking high) per the cross-model review protocol; iterate before merge.
 
 ### Task 2 — orchestrator only, after merge
 
