@@ -1,3 +1,32 @@
+## 2026-12-09 00:25
+
+### Completed
+
+- Win-modal blink-shut fix shipped (`plans/win-modal-gesture-dismiss.md`,
+  local-model plan → worker-64 worktree → QFN cross-review APPROVED → merged):
+  tapping the final square with number lock on popped the completion dialog
+  and instantly dismissed it. The lock stamp runs inside the board
+  `pointerdown`, so `showModal()` opened mid-gesture: the page goes inert and
+  the tap's own pointerup/click landed outside the fresh dialog, which
+  `closedby="any"` read as a dismissal. `showWin()` now defers `showModal`
+  until the gesture fully lands (`pointerup` → clean task, `pointercancel`
+  fast path, `game.status === 'won'` stale-open guard); keyboard/pad wins
+  still open synchronously and `recordBest`/live-region/`clearSave` stay
+  synchronous. Playwright smoke: all three win paths keep the dialog
+  (+450ms, 0 close events), Esc/scrim/Close dismissal and help modal
+  untouched, 0 console errors. One file changed (`js/app.js`).
+
+### Current State
+
+- `main` = `ca1e4e2`, 80 tests pass, worktrees and temp branches removed.
+- Reviewer notes (non-blocking): deferred `open()` is not idempotent against
+  a pathological cancel-then-up sequence; `AGENTS.md` still says "73 tests".
+
+### Next Steps
+
+- DOM-level test harness (jsdom/Playwright) still the standing candidate —
+  this bug class (event timing in `app.js`) is invisible to pure-logic tests.
+
 ## 2026-12-08 23:53
 
 ### Completed
@@ -49,48 +78,4 @@
 
 - DOM-level test harness (jsdom/Playwright) still the standing candidate —
   the class toggles and notes-aware match remain manually verified only.
-
-## 2026-12-06 22:05
-
-### Completed
-
-- Web modernization plan executed end-to-end (`plans/web-modernization.md`,
-  14 steps, one commit each, 77 tests green):
-  - native `<dialog>` modals with `closedby="any"` + form-method close buttons
-    (`08a8489`), Forced Colors Mode restatement (`f12e3c4`), safe-area insets
-    (`b64444d`), 24px/44px touch-target floors with flex-wrap pad/tool rows
-    (`639bd24`), pause-veil `inert` (`c49154b`), one polite `role="status"`
-    live region — best-time written before `showModal()` because page-level
-    regions go inert behind dialogs (`d13d801`).
-  - theme now follows the OS until overridden: `store.clearTheme()`,
-    `matchMedia('change')` listener, `<meta name="color-scheme">` synced in
-    both the inline script and the cascade (`dee0b02`, `0d511ac`, tests in
-    `e1cb757`). AGENTS.md documents the Baseline compat policy (`61ecc98`).
-  - `<meta name="text-scale" content="scale">` + rem type + em breakpoints
-    (`395caa9`); container queries on `.toolrow`/`.difficulty-bar`
-    (`a26cd27`); reduced motion flipped to per-animation `no-preference`
-    opt-in (`99b6ff7`); mistake flash is now WAAPI and `beforeunload` is gone,
-    keeping the page bfcache-eligible (`be52628`).
-- `legacy-scan` re-run: **0 findings** (was 2). Playwright smoke passed:
-  help/win dialogs (focus trap, scrim light-dismiss, Esc, `?`), theme toggle
-  stores then clears on OS match, pause `inert`, mistake flash + live
-  announcements, full solve → win modal with best-time announcement, 320px
-  reflow with no x-overflow, dark theme at desktop.
-
-### Current State
-
-- `main` = `be52628`, 77 tests pass. Compat policy: Baseline widely-available
-  unconditionally; NA/LA only where absence degrades silently.
-- P2 backlog stays in `plans/web-modernization.md` (light-dark() token
-  collapse, invoker commands, content-visibility, scheduler.yield).
-
-### Next Steps
-
-- Optional manual pass in a headed browser: Forced Colors emulation, 200%
-  text scale, OS text-scale on, and the DevTools Back/forward-cache panel
-  (headless Chromium here never reports `persisted: true`, even for control
-  pages, so bfcache could not be confirmed programmatically).
-- DOM-level test harness (jsdom/Playwright) for `app.js` invariants remains
-  the standing candidate for future work.
-
 
