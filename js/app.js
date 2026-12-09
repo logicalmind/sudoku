@@ -811,7 +811,21 @@ function showWin(celebrate) {
     el.live.textContent = `New best time, ${formatTime(timeMs)}`;
   }
   // showModal(): top layer, trapped focus, page inert, Esc and back gesture
-  el.winModal.showModal();
+  if (pointerDown) {
+    // A win stamped from the board pointerdown handler (number-lock tap) would
+    // open the dialog mid-gesture: the page goes inert, the tap's own
+    // pointerup/click lands outside the fresh dialog, and closedby="any" reads
+    // that click as a dismissal — the modal blinks shut. Wait for the gesture to
+    // fully land, then open on a clean task.
+    const open = () => {
+      window.removeEventListener('pointercancel', open);
+      if (game.status === 'won') el.winModal.showModal(); // stale-open guard
+    };
+    window.addEventListener('pointerup', () => setTimeout(open, 0), { once: true });
+    window.addEventListener('pointercancel', open, { once: true });
+  } else {
+    el.winModal.showModal();
+  }
   store.clearSave(game.key);
 }
 
