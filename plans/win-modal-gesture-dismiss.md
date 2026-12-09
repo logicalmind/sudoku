@@ -105,7 +105,7 @@ No HTTP endpoints or DTOs exist here, so the internal contract is what is locked
 
 ### Task 2 — orchestrator only, after merge
 
-- [ ] Prepend a dated `PROGRESS.md` entry (Completed / Current State / Next Steps) in the
+- [x] Prepend a dated `PROGRESS.md` entry (Completed / Current State / Next Steps) in the
       existing style. **Written by the orchestrator after merge, never by the worker** — that
       is what keeps ownership disjoint.
 
