@@ -193,6 +193,15 @@ export class Game {
   }
 
   /**
+   * Drops the selection. `select` rejects index < 0, so removing a note has no
+   * other way to let go of the square whose last mark just disappeared.
+   */
+  clearSelection() {
+    if (this.status !== 'playing') return;
+    this.selected = -1;
+  }
+
+  /**
    * True when board input answers to the locked digit instead of the digit
    * pressed: notes mode decides whether that means a pencil mark or a fill.
    */
@@ -227,7 +236,9 @@ export class Game {
    * The one entry point for player input. In notes mode `digit` toggles a pencil
    * mark and is never a mistake; otherwise it fills the cell. With the number
    * lock live `digit` is ignored — the locked digit is what gets toggled.
-   * Returns whether the board changed, plus `mistake` so the UI can flash the cell.
+   * Returns whether the board changed, plus `mistake` so the UI can flash the
+   * cell, plus `noteRemoved` (only when a pencil mark was lifted) so the UI can
+   * release a selection that no longer has a reason to exist.
    */
   input(cell, digit) {
     if (this.status !== 'playing') return { changed: false };
@@ -239,8 +250,9 @@ export class Game {
     if (this.notesMode) {
       if (this.grid[cell] !== EMPTY) return { changed: false };
       this.pushHistory();
+      const wasSet = (this.notes[cell] & (1 << digit)) !== 0; // read before the xor decides it
       this.notes[cell] ^= 1 << digit;
-      return { changed: true };
+      return { changed: true, ...(wasSet ? { noteRemoved: true } : {}) };
     }
 
     if (this.grid[cell] === digit) return { changed: false };
@@ -256,6 +268,9 @@ export class Game {
   /**
    * Clears the cell. With a value present it removes the value only; on an empty
    * cell it wipes that cell's notes, matching how players reach for backspace.
+   * `noteRemoved` accompanies only the note wipe, so the UI can tell a square
+   * that just lost its last reason to stay selected from one that merely shed
+   * a digit.
    */
   erase(cell) {
     if (this.status !== 'playing') return { changed: false };
@@ -269,7 +284,7 @@ export class Game {
     if (this.notes[cell] === 0) return { changed: false };
     this.pushHistory();
     this.notes[cell] = 0;
-    return { changed: true };
+    return { changed: true, noteRemoved: true };
   }
 
   /** Removes every instance of `digit` from the board — the pad's long-press. */

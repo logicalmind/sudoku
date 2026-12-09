@@ -506,12 +506,69 @@ test('with the lock live, board input stamps the locked digit whatever was asked
   assert.equal(game.notesAt(a), 1 << 3);
   assert.equal(game.grid[a], EMPTY, 'the lock never fills');
   assert.equal(game.mistakes, 0, 'a pencil mark is never a mistake');
-  assert.deepEqual(game.input(a, 3), { changed: true }, 'a second tap lifts the mark');
+  assert.deepEqual(game.input(a, 3), { changed: true, noteRemoved: true }, 'a second tap lifts the mark');
   assert.equal(game.notesAt(a), 0);
   game.input(b, 5); // 5 is ignored too: the locked 3 is what lands
   game.chooseLockedDigit(7);
   game.input(b, 5);
   assert.equal(game.notesAt(b), (1 << 3) | (1 << 7), 'switching digits leaves the earlier mark');
+});
+
+test('notes mode reports which toggle removed a mark and which added one', () => {
+  const { game } = newGame();
+  const [a] = openCells(game);
+  game.toggleNotesMode();
+  assert.deepEqual(game.input(a, 4), { changed: true }, 'an added mark reports no removal');
+  assert.deepEqual(game.input(a, 4), { changed: true, noteRemoved: true }, 'lifting a mark says so');
+
+  // the lock substitutes its digit before the notes branch, so it must report
+  // the same way: the player still watched a mark disappear
+  const { game: locked } = lockedGame(3);
+  const [b] = openCells(locked);
+  assert.deepEqual(locked.input(b, 8), { changed: true }, 'a locked stamp is still just an add');
+  assert.deepEqual(locked.input(b, 8), { changed: true, noteRemoved: true }, 'the locked path reports the lift identically');
+});
+
+test('erase reports note removal only when notes were wiped from an empty cell', () => {
+  const { game } = newGame();
+  const [a] = openCells(game);
+  game.input(a, game.solution[a]);
+  game.notes[a] = 1 << 4;
+  assert.deepEqual(game.erase(a), { changed: true }, 'a value wipe stays quiet about notes');
+  assert.deepEqual(game.erase(a), { changed: true, noteRemoved: true }, 'the note wipe announces itself');
+  assert.deepEqual(game.erase(a), { changed: false }, 'an empty empty cell has nothing to report');
+  const given = [...Array(CELLS).keys()].find((i) => game.isGiven(i));
+  assert.deepEqual(game.erase(given), { changed: false }, 'clues ignore erase');
+  assert.deepEqual(game.erase(-1), { changed: false }, 'and so does no selection at all');
+  game.notes[a] = 1 << 4;
+  game.pause();
+  assert.deepEqual(game.erase(a), { changed: false }, 'the veil blocks the wipe before it can report one');
+});
+
+test('clearSelection lets go of the square and survives a save round-trip', () => {
+  const { game } = newGame();
+  const [a] = openCells(game);
+  game.toggleNotesMode();
+  game.toggleNumberLock();
+  game.chooseLockedDigit(5);
+  game.select(a);
+  game.clearSelection();
+  assert.equal(game.selected, -1, 'the square is let go');
+  assert.equal(game.notesMode, true, 'clearing the selection leaves the modes alone');
+  assert.equal(game.numberLock, true, 'and the lock intact');
+
+  const data = JSON.parse(JSON.stringify(game.toJSON()));
+  const restored = Game.fromJSON(data, { puzzle: PUZZLE, solution: SOLUTION, now: clock().now });
+  assert.ok(restored);
+  assert.equal(restored.selected, -1, 'an empty selection round-trips as empty');
+  assert.equal(restored.notesMode, true);
+  assert.equal(restored.numberLock, true);
+
+  // status-guarded like select(): the frozen board keeps its square
+  game.select(a);
+  game.pause();
+  game.clearSelection();
+  assert.equal(game.selected, a, 'the veil freezes clearing along with everything else');
 });
 
 test('a locked stamp respects the board: givens, filled cells and a paused game', () => {
