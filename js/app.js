@@ -472,6 +472,8 @@ function input(cell, digit) {
     padDigit = game.lockActive() ? game.lockedDigit : digit;
     padDigitCell = cell;
   }
+  // the square lets go because its note is gone; the armed digit and the lock stay put
+  if (result.noteRemoved) game.clearSelection();
   if (result.changed && result.mistake) flashError(cell);
   if (result.changed) {
     saveSoon();
@@ -489,6 +491,8 @@ function erase() {
       padDigit = EMPTY;
       padDigitCell = -1;
     }
+    // the square lets go because its note is gone; the armed digit and the lock stay put
+    if (result.noteRemoved) game.clearSelection();
     saveSoon();
     render();
   }
